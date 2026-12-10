@@ -25,6 +25,8 @@ tags:
     description: Operasi koleksi dan detail entitas laporan insiden kampus.
   - name: TindakLanjut
     description: Operasi pembacaan riwayat tindak lanjut yang berelasi dengan laporan.
+  - name: Cuaca
+    description: Operasi konsumsi data suhu terkini di sekitar kampus dari Open-Meteo.
 
 paths:
   /laporan:
@@ -244,6 +246,44 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /cuaca:
+    get:
+      tags:
+        - Cuaca
+      summary: Suhu terkini di sekitar kampus
+      description: Mengambil suhu terkini di sekitar kampus dari layanan eksternal Open-Meteo tanpa cache.
+      operationId: ambilCuaca
+      responses:
+        "200":
+          description: Data suhu tersedia.
+          headers:
+            Cache-Control:
+              description: Mencegah peramban dan proxy menyimpan suhu yang cepat usang.
+              schema:
+                type: string
+                examples:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - suhuC
+                  - waktu
+                properties:
+                  suhuC:
+                    type: number
+                    examples: [31.2]
+                  waktu:
+                    type: string
+                    examples: ["2026-10-16T15:30"]
+        "503":
+          description: Layanan cuaca tidak dapat dihubungi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 
 components:
   parameters:

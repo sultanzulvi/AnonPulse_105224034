@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint src",
+    "test": "vitest",
+    "test:run": "vitest run",
     "test:crypto": "node --import tsx --test tests/crypto.test.ts tests/crypto-tugas2.test.ts",
+    "db:test": "dotenv -e .env.test -- prisma migrate deploy",
     "postinstall": "prisma skills sync || exit 0"
   },
   "dependencies": {
@@ -26,15 +29,19 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv-cli": "^11.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.4.2",
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^5.1.2"
   }
 }
