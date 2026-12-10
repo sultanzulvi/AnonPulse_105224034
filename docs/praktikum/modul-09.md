@@ -2,7 +2,6 @@
 
 Nama/NIM : Sultan Zulvi Risda / 105224034  
 Repositori : https://github.com/sultanzulvi/AnonPulse_105224034.git  
-Pull Request : [ISI: tautan Pull Request praktikum/modul-09 ke main]
 
 ---
 
