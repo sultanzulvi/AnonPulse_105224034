@@ -3,4 +3,4 @@ extends:
 
 rules:
   security-defined: off
-  no-Server-example.com: off
+  no-server-example.com: off

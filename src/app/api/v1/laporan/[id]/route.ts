@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { Prisma } from "../../../../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bacaId, bacaJson, problem, problemValidasi } from "@/lib/problem";
@@ -10,7 +10,7 @@ type RouteContext = {
 };
 
 // GET /api/v1/laporan/{id}
-export async function GET(_request: NextRequest, { params }: RouteContext) {
+export async function GET(_request: Request, { params }: RouteContext) {
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
@@ -30,7 +30,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 }
 
 // PATCH /api/v1/laporan/{id}
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
+export async function PATCH(request: Request, { params }: RouteContext) {
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
@@ -49,6 +49,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       data: hasil.data,
       select: kolomLaporanApi,
     });
+
+    revalidateTag("laporan", "max");
 
     return Response.json({ data: diperbarui });
   } catch (e) {
@@ -70,7 +72,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 }
 
 // DELETE /api/v1/laporan/{id}
-export async function DELETE(_request: NextRequest, { params }: RouteContext) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
@@ -89,6 +91,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
     await prisma.laporan.delete({
       where: { id: cekId.id },
     });
+    revalidateTag("laporan", "max");
     return new Response(null, { status: 204 });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

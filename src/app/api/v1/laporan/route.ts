@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "../../../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -20,10 +20,9 @@ export const kolomLaporanApi = {
 } as const;
 
 // GET /api/v1/laporan?halaman=1&batas=10&kategori=pelecehan
-export async function GET(request: NextRequest) {
-  const kueri = skemaKueriLaporan.safeParse(
-    Object.fromEntries(request.nextUrl.searchParams)
-  );
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const kueri = skemaKueriLaporan.safeParse(Object.fromEntries(searchParams));
   if (!kueri.success) {
     return problem(400, "Bad Request", {
       detail: "Parameter kueri tidak valid.",
@@ -49,7 +48,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/v1/laporan
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const body = await bacaJson(request);
   if (!body.ok) return body.response;
 
@@ -76,6 +75,8 @@ export async function POST(request: NextRequest) {
       },
       select: kolomLaporanApi,
     });
+
+    revalidateTag("laporan", "max");
 
     return Response.json(
       { data: dibuat },

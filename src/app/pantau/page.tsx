@@ -1,23 +1,40 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { Suspense } from "react";
 import Link from "next/link";
-import { ambilDaftarLaporan } from "@/lib/data";
+import KartuCuaca from "@/components/KartuCuaca";
+import { daftarLaporanPublik } from "@/lib/layanan/laporan";
 
 export const metadata: Metadata = {
   title: "Pantau Tiket | AnonPulse",
 };
 
-export const instant = false;
-
 export default async function HalamanPantau() {
-  await connection();
-  const laporanList = await ambilDaftarLaporan();
+  const { laporan: laporanList, diambilPada } = await daftarLaporanPublik();
+  const pukul = new Date(diambilPada).toLocaleTimeString("id-ID", {
+    timeZone: "Asia/Jakarta",
+  });
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white">Daftar Pantau Laporan</h1>
-        <p className="text-sm text-zinc-400">Pantau progres tindak lanjut investigasi tiket secara transparan.</p>
+        <p className="text-sm text-zinc-400">
+          Pantau progres tindak lanjut investigasi tiket secara transparan.
+        </p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Data diambil pukul {pukul} WIB
+        </p>
+        <div className="mt-4">
+          <Suspense
+            fallback={
+              <p className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-400">
+                Memuat suhu kampus…
+              </p>
+            }
+          >
+            <KartuCuaca />
+          </Suspense>
+        </div>
       </div>
 
       <div className="space-y-4">
