@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn().mockResolvedValue({ id: "uji-admin", peran: "ADMIN" }),
+}));
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
   cacheLife: vi.fn(),

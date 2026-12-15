@@ -1,7 +1,11 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { cakupanLaporan, type Pengguna } from "@/lib/otorisasi";
+import type { MasukanLaporan } from "@/lib/skema";
 
-// Data bersama: sama untuk semua pengunjung pada daftar pantau publik
+// Data bersama: sama untuk semua pengunjung pada daftar pantau publik (Modul 9)
 export async function daftarLaporanPublik() {
   "use cache";
   cacheLife("hours");
@@ -23,4 +27,53 @@ export async function daftarLaporanPublik() {
 
   // Waktu pengambilan ikut tersimpan di cache sehingga perilaku cache dapat diamati
   return { laporan, diambilPada: new Date().toISOString() };
+}
+
+// Data per pengguna: cakupan kepemilikan ditegakkan pada klausa where (Modul 10)
+export function daftarLaporanMilik(p: Pengguna) {
+  return prisma.laporan.findMany({
+    where: cakupanLaporan(p),
+    select: {
+      id: true,
+      token: true,
+      judul: true,
+      kategori: true,
+      tersedia: true,
+      dibuatPada: true,
+    },
+    orderBy: { id: "desc" },
+  });
+}
+
+export async function hapusLaporanMilik(p: Pengguna, id: number) {
+  const hasil = await prisma.laporan.deleteMany({
+    where: { id, ...cakupanLaporan(p) },
+  });
+  return hasil.count > 0; // false: tidak ada, atau bukan milik p
+}
+
+export function buatLaporanMilik(
+  p: Pengguna,
+  data: MasukanLaporan & {
+    lokasiKejadian?: string;
+    tanggalKejadian?: Date;
+    lampiran?: string | null;
+  },
+) {
+  const tokenAcak = "TKN-" + randomBytes(4).toString("hex").toUpperCase();
+  // pemilikId selalu dari sesi, tidak pernah dari formulir
+  return prisma.laporan.create({
+    data: {
+      token: tokenAcak,
+      judul: data.judul,
+      kategori: data.kategori,
+      deskripsi: data.deskripsi,
+      tersedia: data.tersedia,
+      lokasiKejadian: data.lokasiKejadian ?? "Lingkungan Kampus",
+      tanggalKejadian: data.tanggalKejadian ?? new Date(),
+      lampiran: data.lampiran ?? null,
+      pernyataanSah: true,
+      pemilikId: p.id,
+    },
+  });
 }

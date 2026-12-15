@@ -30,7 +30,12 @@ model Laporan {
   diperbaruiPada  DateTime        @updatedAt
 
   // Baris wajib relasi berlawanan (opposite relation field):
-  tindakLanjut    TindakLanjut[]
+  tindakLanjut TindakLanjut[]
+
+  pemilikId String?
+  pemilik   User?   @relation(fields: [pemilikId], references: [id], onDelete: Cascade)
+
+  @@index([pemilikId])
 }
 
 model TindakLanjut {
@@ -41,7 +46,72 @@ model TindakLanjut {
   catatan    String   @db.Text
   dibuatPada DateTime @default(now())
 
-  laporan    Laporan  @relation(fields: [laporanId], references: [id], onDelete: Restrict)
+  laporan Laporan @relation(fields: [laporanId], references: [id], onDelete: Restrict)
 
   @@unique([laporanId, petugas])
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String?   @default("PENGGUNA")
+  sessions      Session[]
+  accounts      Account[]
+  laporan       Laporan[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

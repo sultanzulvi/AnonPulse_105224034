@@ -1,5 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { Prisma } from "../../../../../../generated/prisma/client";
+import { ambilSesi } from "@/lib/dal";
+import { cakupanLaporan } from "@/lib/otorisasi";
+import { hapusLaporanMilik } from "@/lib/layanan/laporan";
 import { prisma } from "@/lib/prisma";
 import { bacaId, bacaJson, problem, problemValidasi } from "@/lib/problem";
 import { skemaPatchLaporan } from "@/lib/skema";
@@ -11,18 +14,25 @@ type RouteContext = {
 
 // GET /api/v1/laporan/{id}
 export async function GET(_request: Request, { params }: RouteContext) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
 
-  const laporan = await prisma.laporan.findUnique({
-    where: { id: cekId.id },
+  const laporan = await prisma.laporan.findFirst({
+    where: { id: cekId.id, ...cakupanLaporan(p) },
     select: kolomLaporanApi,
   });
 
   if (!laporan) {
     return problem(404, "Not Found", {
-      detail: `Laporan dengan ID ${cekId.id} tidak ditemukan.`,
+      detail: "Laporan tidak ditemukan.",
     });
   }
 
@@ -31,6 +41,13 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 // PATCH /api/v1/laporan/{id}
 export async function PATCH(request: Request, { params }: RouteContext) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
@@ -44,28 +61,34 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 
   try {
-    const diperbarui = await prisma.laporan.update({
-      where: { id: cekId.id },
+    const diperbarui = await prisma.laporan.updateMany({
+      where: { id: cekId.id, ...cakupanLaporan(p) },
       data: hasil.data,
+    });
+
+    if (diperbarui.count === 0) {
+      return problem(404, "Not Found", {
+        detail: "Laporan tidak ditemukan.",
+      });
+    }
+
+    const data = await prisma.laporan.findFirst({
+      where: { id: cekId.id, ...cakupanLaporan(p) },
       select: kolomLaporanApi,
     });
 
     revalidateTag("laporan", "max");
 
-    return Response.json({ data: diperbarui });
+    return Response.json({ data });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      if (e.code === "P2025") {
-        return problem(404, "Not Found", {
-          detail: `Laporan dengan ID ${cekId.id} tidak ditemukan.`,
-        });
-      }
-      if (e.code === "P2002") {
-        return problem(409, "Conflict", {
-          detail: "Judul laporan sudah terdaftar.",
-          errors: { judul: ["Judul laporan sudah terdaftar."] },
-        });
-      }
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
+      return problem(409, "Conflict", {
+        detail: "Judul laporan sudah terdaftar.",
+        errors: { judul: ["Judul laporan sudah terdaftar."] },
+      });
     }
     throw e;
   }
@@ -73,38 +96,36 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
 // DELETE /api/v1/laporan/{id}
 export async function DELETE(_request: Request, { params }: RouteContext) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+
   const { id: rawId } = await params;
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
 
-  const jumlahTindakLanjut = await prisma.tindakLanjut.count({
-    where: { laporanId: cekId.id },
-  });
-
-  if (jumlahTindakLanjut > 0) {
-    return problem(409, "Conflict", {
-      detail: `Laporan ID ${cekId.id} tidak dapat dihapus karena masih memiliki ${jumlahTindakLanjut} riwayat tindak lanjut aktif (ON DELETE RESTRICT).`,
-    });
-  }
-
   try {
-    await prisma.laporan.delete({
-      where: { id: cekId.id },
-    });
+    const terhapus = await hapusLaporanMilik(p, cekId.id);
+    if (!terhapus) {
+      // tidak ada atau milik orang lain: jawaban sama agar ID tidak terkonfirmasi
+      return problem(404, "Not Found", {
+        detail: "Laporan tidak ditemukan.",
+      });
+    }
+
     revalidateTag("laporan", "max");
     return new Response(null, { status: 204 });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      if (e.code === "P2025") {
-        return problem(404, "Not Found", {
-          detail: `Laporan dengan ID ${cekId.id} tidak ditemukan.`,
-        });
-      }
-      if (e.code === "P2003") {
-        return problem(409, "Conflict", {
-          detail: "Laporan masih dirujuk oleh data tindak lanjut.",
-        });
-      }
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2003"
+    ) {
+      return problem(409, "Conflict", {
+        detail: "Laporan masih dirujuk oleh data tindak lanjut.",
+      });
     }
     throw e;
   }

@@ -1,122 +1,151 @@
 "use client";
 
 import { useActionState } from "react";
-import { kirimLaporan, type FormState } from "../pantau/actions";
-
-const initialState: FormState = {};
+import Link from "next/link";
+import { buatLaporan } from "../dasbor/actions";
 
 export default function FormLaporPage() {
-  const [state, formAction, isPending] = useActionState(kirimLaporan, initialState);
+  const [status, aksi, isPending] = useActionState(buatLaporan, {});
 
   return (
-    <div className="mx-auto max-w-2xl p-6">
+    <main id="konten" className="mx-auto max-w-2xl p-6">
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Formulir Pengaduan Insiden Kampus
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            Formulir Pengaduan Insiden Kampus
+          </h1>
+          <Link
+            href="/dasbor"
+            className="text-xs font-medium text-emerald-400 hover:underline"
+          >
+            Lihat Dasbor
+          </Link>
+        </div>
         <p className="mt-2 text-sm text-zinc-400">
-          Isi kronologi fakta secara objektif. Hindari mencantumkan nama atau nomor identitas pribadi Anda di kolom mana pun.
+          Isi kronologi fakta secara objektif. Anda wajib masuk terlebih dahulu;
+          kepemilikan laporan ditetapkan otomatis dari sesi server.
         </p>
 
-        {state.pesan && (
-          <div className="mt-4 rounded-lg bg-red-950/60 border border-red-800 p-3 text-xs text-red-300">
-            {state.pesan}
-          </div>
+        {status.pesan && (
+          <p
+            aria-live="polite"
+            className={`mt-4 rounded-lg border p-3 text-xs ${
+              status.pesan === "Laporan tersimpan."
+                ? "border-emerald-800 bg-emerald-950/60 text-emerald-300"
+                : "border-red-800 bg-red-950/60 text-red-300"
+            }`}
+          >
+            {status.pesan}
+          </p>
         )}
 
-        <form action={formAction} className="mt-6 space-y-6">
+        <form action={aksi} className="mt-6 space-y-5">
+          <div>
+            <label
+              htmlFor="judul"
+              className="block text-xs font-semibold uppercase tracking-wider text-zinc-300"
+            >
+              Judul Laporan *
+            </label>
+            <input
+              id="judul"
+              type="text"
+              name="judul"
+              minLength={5}
+              maxLength={100}
+              placeholder="Ringkasan singkat insiden (min. 5 karakter)"
+              className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+              required
+            />
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                Tanggal Kejadian *
+              <label
+                htmlFor="kategori"
+                className="block text-xs font-semibold uppercase tracking-wider text-zinc-300"
+              >
+                Kategori Insiden *
               </label>
-              <input
-                type="date"
-                name="tanggalKejadian"
+              <select
+                id="kategori"
+                name="kategori"
+                defaultValue="lainnya"
                 className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-                required
-              />
-              {state.galat?.tanggalKejadian && (
-                <p className="mt-1 text-xs text-red-400">{state.galat.tanggalKejadian[0]}</p>
-              )}
+              >
+                <option value="pelecehan">Pelecehan</option>
+                <option value="perundungan">Perundungan</option>
+                <option value="kecurangan_akademik">Kecurangan Akademik</option>
+                <option value="fasilitas">Fasilitas</option>
+                <option value="lainnya">Lainnya</option>
+              </select>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                Lokasi Kejadian *
+              <label
+                htmlFor="tanggalKejadian"
+                className="block text-xs font-semibold uppercase tracking-wider text-zinc-300"
+              >
+                Tanggal Kejadian
               </label>
               <input
-                type="text"
-                name="lokasiKejadian"
-                placeholder="Misal: Lab Komputer B Lantai 3"
-                className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
-                required
+                id="tanggalKejadian"
+                type="date"
+                name="tanggalKejadian"
+                className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
-              {state.galat?.lokasiKejadian && (
-                <p className="mt-1 text-xs text-red-400">{state.galat.lokasiKejadian[0]}</p>
-              )}
             </div>
           </div>
 
           <div>
-            <div className="flex justify-between items-center">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
+            <label
+              htmlFor="lokasiKejadian"
+              className="block text-xs font-semibold uppercase tracking-wider text-zinc-300"
+            >
+              Lokasi Kejadian
+            </label>
+            <input
+              id="lokasiKejadian"
+              type="text"
+              name="lokasiKejadian"
+              placeholder="Misal: Lab Komputer B Lantai 3"
+              className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="deskripsi"
+                className="block text-xs font-semibold uppercase tracking-wider text-zinc-300"
+              >
                 Kronologi Lengkap *
               </label>
               <span className="text-xs text-zinc-500">Min. 10 karakter</span>
             </div>
             <textarea
-              name="kronologi"
+              id="deskripsi"
+              name="deskripsi"
               rows={5}
+              minLength={10}
+              maxLength={1000}
               placeholder="Deskripsikan urutan waktu, rincian peristiwa, dan dampak insiden secara faktual..."
               className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
               required
             />
-            {state.galat?.kronologi && (
-              <p className="mt-1 text-xs text-red-400">{state.galat.kronologi[0]}</p>
-            )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              Bukti Digital Pendukung (Opsional)
-            </label>
-            <input
-            type="file"
-            name="buktiDigital"
-            accept="image/png, image/jpeg, application/pdf"
-            className="mt-2 block w-full text-xs text-zinc-400 file:mr-4 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-zinc-200 hover:file:bg-zinc-700 file:cursor-pointer cursor-pointer"
-            />
-            <p className="mt-1 text-[11px] text-zinc-500">
-              Format didukung: JPG, PNG, PDF (Maks. 10 MB). Metadata EXIF/geolokasi dibersihkan otomatis.
-            </p>
-          </div>
-
-          <div className="flex items-start gap-3 pt-2">
-            <input
-              type="checkbox"
-              id="pernyataanSah"
-              name="pernyataanSah"
-              className="mt-0.5 rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-0"
-              required
-            />
-            <label htmlFor="pernyataanSah" className="text-xs text-zinc-400 leading-normal">
-              Saya menyatakan aduan ini disampaikan atas iktikad baik tanpa fitnah demi integritas sivitas akademika kampus.
-            </label>
-          </div>
-          {state.galat?.pernyataanSah && (
-            <p className="text-xs text-red-400">{state.galat.pernyataanSah[0]}</p>
-          )}
+          <input type="hidden" name="tersedia" value="true" />
 
           <button
             type="submit"
             disabled={isPending}
             className="w-full rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
           >
-            {isPending ? "Mengenkripsi & Menyimpan..." : "Kirim Aduan Terenkripsi"}
+            {isPending ? "Menyimpan..." : "Kirim Laporan"}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
