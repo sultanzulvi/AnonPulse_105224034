@@ -53,6 +53,7 @@ Direktori `src/components/` memuat komponen antarmuka modular yang dirancang ses
 - **Bahasa Pemrograman:** TypeScript (Strict Mode)
 - **Styling & Desain Antarmuka:** Tailwind CSS v4 (Dark Theme Palette: Zinc & Emerald Glow)
 - **Penyimpanan Tiruan (Mock Data):** TypeScript Data Contract (`src/types/report.ts` & `src/data/mockReports.ts`)
+- **Autentikasi & Otorisasi:** Better Auth (`better-auth@1.7.30`)
 
 ---
 

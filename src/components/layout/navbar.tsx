@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import Link from "next/link";
 import TautanNav, { type NavLinkItem } from "./TautanNav";
 import PanicButton from "@/components/ui/PanicButton";
+import { TombolKeluar } from "@/components/TombolKeluar";
 
 const navLinks: NavLinkItem[] = [
   { href: "/", label: "Beranda" },
@@ -49,8 +50,15 @@ export const Navbar: React.FC = () => {
           <TautanNav links={navLinks} />
         </Suspense>
 
-        {/* Sisi Kanan: Panic Button Terisolasi */}
+        {/* Sisi Kanan: Masuk, Keluar, dan Panic Button Terisolasi */}
         <div className="flex items-center gap-3">
+          <Link
+            href="/masuk"
+            className="text-xs font-semibold text-zinc-300 hover:text-white"
+          >
+            Masuk
+          </Link>
+          <TombolKeluar />
           <PanicButton />
         </div>
 

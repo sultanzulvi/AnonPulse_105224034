@@ -47,6 +47,7 @@ export type LaporanMinAggregateOutputType = {
   tersedia: boolean | null
   dibuatPada: Date | null
   diperbaruiPada: Date | null
+  pemilikId: string | null
 }
 
 export type LaporanMaxAggregateOutputType = {
@@ -62,6 +63,7 @@ export type LaporanMaxAggregateOutputType = {
   tersedia: boolean | null
   dibuatPada: Date | null
   diperbaruiPada: Date | null
+  pemilikId: string | null
 }
 
 export type LaporanCountAggregateOutputType = {
@@ -77,6 +79,7 @@ export type LaporanCountAggregateOutputType = {
   tersedia: number
   dibuatPada: number
   diperbaruiPada: number
+  pemilikId: number
   _all: number
 }
 
@@ -102,6 +105,7 @@ export type LaporanMinAggregateInputType = {
   tersedia?: true
   dibuatPada?: true
   diperbaruiPada?: true
+  pemilikId?: true
 }
 
 export type LaporanMaxAggregateInputType = {
@@ -117,6 +121,7 @@ export type LaporanMaxAggregateInputType = {
   tersedia?: true
   dibuatPada?: true
   diperbaruiPada?: true
+  pemilikId?: true
 }
 
 export type LaporanCountAggregateInputType = {
@@ -132,6 +137,7 @@ export type LaporanCountAggregateInputType = {
   tersedia?: true
   dibuatPada?: true
   diperbaruiPada?: true
+  pemilikId?: true
   _all?: true
 }
 
@@ -234,6 +240,7 @@ export type LaporanGroupByOutputType = {
   tersedia: boolean
   dibuatPada: Date
   diperbaruiPada: Date
+  pemilikId: string | null
   _count: LaporanCountAggregateOutputType | null
   _avg: LaporanAvgAggregateOutputType | null
   _sum: LaporanSumAggregateOutputType | null
@@ -272,7 +279,9 @@ export type LaporanWhereInput = {
   tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
   dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
+  pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
   tindakLanjut?: Prisma.TindakLanjutListRelationFilter
+  pemilik?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }
 
 export type LaporanOrderByWithRelationInput = {
@@ -288,7 +297,9 @@ export type LaporanOrderByWithRelationInput = {
   tersedia?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
+  pemilikId?: Prisma.SortOrderInput | Prisma.SortOrder
   tindakLanjut?: Prisma.TindakLanjutOrderByRelationAggregateInput
+  pemilik?: Prisma.UserOrderByWithRelationInput
 }
 
 export type LaporanWhereUniqueInput = Prisma.AtLeast<{
@@ -307,7 +318,9 @@ export type LaporanWhereUniqueInput = Prisma.AtLeast<{
   tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
   dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
+  pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
   tindakLanjut?: Prisma.TindakLanjutListRelationFilter
+  pemilik?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }, "id" | "token" | "judul">
 
 export type LaporanOrderByWithAggregationInput = {
@@ -323,6 +336,7 @@ export type LaporanOrderByWithAggregationInput = {
   tersedia?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
+  pemilikId?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.LaporanCountOrderByAggregateInput
   _avg?: Prisma.LaporanAvgOrderByAggregateInput
   _max?: Prisma.LaporanMaxOrderByAggregateInput
@@ -346,6 +360,7 @@ export type LaporanScalarWhereWithAggregatesInput = {
   tersedia?: Prisma.BoolWithAggregatesFilter<"Laporan"> | boolean
   dibuatPada?: Prisma.DateTimeWithAggregatesFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeWithAggregatesFilter<"Laporan"> | Date | string
+  pemilikId?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
 }
 
 export type LaporanCreateInput = {
@@ -361,6 +376,7 @@ export type LaporanCreateInput = {
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   tindakLanjut?: Prisma.TindakLanjutCreateNestedManyWithoutLaporanInput
+  pemilik?: Prisma.UserCreateNestedOneWithoutLaporanInput
 }
 
 export type LaporanUncheckedCreateInput = {
@@ -376,6 +392,7 @@ export type LaporanUncheckedCreateInput = {
   tersedia?: boolean
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
+  pemilikId?: string | null
   tindakLanjut?: Prisma.TindakLanjutUncheckedCreateNestedManyWithoutLaporanInput
 }
 
@@ -392,6 +409,7 @@ export type LaporanUpdateInput = {
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tindakLanjut?: Prisma.TindakLanjutUpdateManyWithoutLaporanNestedInput
+  pemilik?: Prisma.UserUpdateOneWithoutLaporanNestedInput
 }
 
 export type LaporanUncheckedUpdateInput = {
@@ -407,6 +425,7 @@ export type LaporanUncheckedUpdateInput = {
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tindakLanjut?: Prisma.TindakLanjutUncheckedUpdateManyWithoutLaporanNestedInput
 }
 
@@ -423,6 +442,7 @@ export type LaporanCreateManyInput = {
   tersedia?: boolean
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
+  pemilikId?: string | null
 }
 
 export type LaporanUpdateManyMutationInput = {
@@ -452,6 +472,7 @@ export type LaporanUncheckedUpdateManyInput = {
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type LaporanCountOrderByAggregateInput = {
@@ -467,6 +488,7 @@ export type LaporanCountOrderByAggregateInput = {
   tersedia?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
+  pemilikId?: Prisma.SortOrder
 }
 
 export type LaporanAvgOrderByAggregateInput = {
@@ -486,6 +508,7 @@ export type LaporanMaxOrderByAggregateInput = {
   tersedia?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
+  pemilikId?: Prisma.SortOrder
 }
 
 export type LaporanMinOrderByAggregateInput = {
@@ -501,6 +524,7 @@ export type LaporanMinOrderByAggregateInput = {
   tersedia?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
+  pemilikId?: Prisma.SortOrder
 }
 
 export type LaporanSumOrderByAggregateInput = {
@@ -510,6 +534,16 @@ export type LaporanSumOrderByAggregateInput = {
 export type LaporanScalarRelationFilter = {
   is?: Prisma.LaporanWhereInput
   isNot?: Prisma.LaporanWhereInput
+}
+
+export type LaporanListRelationFilter = {
+  every?: Prisma.LaporanWhereInput
+  some?: Prisma.LaporanWhereInput
+  none?: Prisma.LaporanWhereInput
+}
+
+export type LaporanOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
 }
 
 export type StringFieldUpdateOperationsInput = {
@@ -554,6 +588,48 @@ export type LaporanUpdateOneRequiredWithoutTindakLanjutNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.LaporanUpdateToOneWithWhereWithoutTindakLanjutInput, Prisma.LaporanUpdateWithoutTindakLanjutInput>, Prisma.LaporanUncheckedUpdateWithoutTindakLanjutInput>
 }
 
+export type LaporanCreateNestedManyWithoutPemilikInput = {
+  create?: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput> | Prisma.LaporanCreateWithoutPemilikInput[] | Prisma.LaporanUncheckedCreateWithoutPemilikInput[]
+  connectOrCreate?: Prisma.LaporanCreateOrConnectWithoutPemilikInput | Prisma.LaporanCreateOrConnectWithoutPemilikInput[]
+  createMany?: Prisma.LaporanCreateManyPemilikInputEnvelope
+  connect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+}
+
+export type LaporanUncheckedCreateNestedManyWithoutPemilikInput = {
+  create?: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput> | Prisma.LaporanCreateWithoutPemilikInput[] | Prisma.LaporanUncheckedCreateWithoutPemilikInput[]
+  connectOrCreate?: Prisma.LaporanCreateOrConnectWithoutPemilikInput | Prisma.LaporanCreateOrConnectWithoutPemilikInput[]
+  createMany?: Prisma.LaporanCreateManyPemilikInputEnvelope
+  connect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+}
+
+export type LaporanUpdateManyWithoutPemilikNestedInput = {
+  create?: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput> | Prisma.LaporanCreateWithoutPemilikInput[] | Prisma.LaporanUncheckedCreateWithoutPemilikInput[]
+  connectOrCreate?: Prisma.LaporanCreateOrConnectWithoutPemilikInput | Prisma.LaporanCreateOrConnectWithoutPemilikInput[]
+  upsert?: Prisma.LaporanUpsertWithWhereUniqueWithoutPemilikInput | Prisma.LaporanUpsertWithWhereUniqueWithoutPemilikInput[]
+  createMany?: Prisma.LaporanCreateManyPemilikInputEnvelope
+  set?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  disconnect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  delete?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  connect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  update?: Prisma.LaporanUpdateWithWhereUniqueWithoutPemilikInput | Prisma.LaporanUpdateWithWhereUniqueWithoutPemilikInput[]
+  updateMany?: Prisma.LaporanUpdateManyWithWhereWithoutPemilikInput | Prisma.LaporanUpdateManyWithWhereWithoutPemilikInput[]
+  deleteMany?: Prisma.LaporanScalarWhereInput | Prisma.LaporanScalarWhereInput[]
+}
+
+export type LaporanUncheckedUpdateManyWithoutPemilikNestedInput = {
+  create?: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput> | Prisma.LaporanCreateWithoutPemilikInput[] | Prisma.LaporanUncheckedCreateWithoutPemilikInput[]
+  connectOrCreate?: Prisma.LaporanCreateOrConnectWithoutPemilikInput | Prisma.LaporanCreateOrConnectWithoutPemilikInput[]
+  upsert?: Prisma.LaporanUpsertWithWhereUniqueWithoutPemilikInput | Prisma.LaporanUpsertWithWhereUniqueWithoutPemilikInput[]
+  createMany?: Prisma.LaporanCreateManyPemilikInputEnvelope
+  set?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  disconnect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  delete?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  connect?: Prisma.LaporanWhereUniqueInput | Prisma.LaporanWhereUniqueInput[]
+  update?: Prisma.LaporanUpdateWithWhereUniqueWithoutPemilikInput | Prisma.LaporanUpdateWithWhereUniqueWithoutPemilikInput[]
+  updateMany?: Prisma.LaporanUpdateManyWithWhereWithoutPemilikInput | Prisma.LaporanUpdateManyWithWhereWithoutPemilikInput[]
+  deleteMany?: Prisma.LaporanScalarWhereInput | Prisma.LaporanScalarWhereInput[]
+}
+
 export type LaporanCreateWithoutTindakLanjutInput = {
   token: string
   judul: string
@@ -566,6 +642,7 @@ export type LaporanCreateWithoutTindakLanjutInput = {
   tersedia?: boolean
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
+  pemilik?: Prisma.UserCreateNestedOneWithoutLaporanInput
 }
 
 export type LaporanUncheckedCreateWithoutTindakLanjutInput = {
@@ -581,6 +658,7 @@ export type LaporanUncheckedCreateWithoutTindakLanjutInput = {
   tersedia?: boolean
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
+  pemilikId?: string | null
 }
 
 export type LaporanCreateOrConnectWithoutTindakLanjutInput = {
@@ -611,9 +689,148 @@ export type LaporanUpdateWithoutTindakLanjutInput = {
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pemilik?: Prisma.UserUpdateOneWithoutLaporanNestedInput
 }
 
 export type LaporanUncheckedUpdateWithoutTindakLanjutInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  token?: Prisma.StringFieldUpdateOperationsInput | string
+  judul?: Prisma.StringFieldUpdateOperationsInput | string
+  kategori?: Prisma.EnumKategoriLaporanFieldUpdateOperationsInput | $Enums.KategoriLaporan
+  tanggalKejadian?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lokasiKejadian?: Prisma.StringFieldUpdateOperationsInput | string
+  deskripsi?: Prisma.StringFieldUpdateOperationsInput | string
+  lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type LaporanCreateWithoutPemilikInput = {
+  token: string
+  judul: string
+  kategori?: $Enums.KategoriLaporan
+  tanggalKejadian: Date | string
+  lokasiKejadian: string
+  deskripsi: string
+  lampiran?: string | null
+  pernyataanSah?: boolean
+  tersedia?: boolean
+  dibuatPada?: Date | string
+  diperbaruiPada?: Date | string
+  tindakLanjut?: Prisma.TindakLanjutCreateNestedManyWithoutLaporanInput
+}
+
+export type LaporanUncheckedCreateWithoutPemilikInput = {
+  id?: number
+  token: string
+  judul: string
+  kategori?: $Enums.KategoriLaporan
+  tanggalKejadian: Date | string
+  lokasiKejadian: string
+  deskripsi: string
+  lampiran?: string | null
+  pernyataanSah?: boolean
+  tersedia?: boolean
+  dibuatPada?: Date | string
+  diperbaruiPada?: Date | string
+  tindakLanjut?: Prisma.TindakLanjutUncheckedCreateNestedManyWithoutLaporanInput
+}
+
+export type LaporanCreateOrConnectWithoutPemilikInput = {
+  where: Prisma.LaporanWhereUniqueInput
+  create: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput>
+}
+
+export type LaporanCreateManyPemilikInputEnvelope = {
+  data: Prisma.LaporanCreateManyPemilikInput | Prisma.LaporanCreateManyPemilikInput[]
+  skipDuplicates?: boolean
+}
+
+export type LaporanUpsertWithWhereUniqueWithoutPemilikInput = {
+  where: Prisma.LaporanWhereUniqueInput
+  update: Prisma.XOR<Prisma.LaporanUpdateWithoutPemilikInput, Prisma.LaporanUncheckedUpdateWithoutPemilikInput>
+  create: Prisma.XOR<Prisma.LaporanCreateWithoutPemilikInput, Prisma.LaporanUncheckedCreateWithoutPemilikInput>
+}
+
+export type LaporanUpdateWithWhereUniqueWithoutPemilikInput = {
+  where: Prisma.LaporanWhereUniqueInput
+  data: Prisma.XOR<Prisma.LaporanUpdateWithoutPemilikInput, Prisma.LaporanUncheckedUpdateWithoutPemilikInput>
+}
+
+export type LaporanUpdateManyWithWhereWithoutPemilikInput = {
+  where: Prisma.LaporanScalarWhereInput
+  data: Prisma.XOR<Prisma.LaporanUpdateManyMutationInput, Prisma.LaporanUncheckedUpdateManyWithoutPemilikInput>
+}
+
+export type LaporanScalarWhereInput = {
+  AND?: Prisma.LaporanScalarWhereInput | Prisma.LaporanScalarWhereInput[]
+  OR?: Prisma.LaporanScalarWhereInput[]
+  NOT?: Prisma.LaporanScalarWhereInput | Prisma.LaporanScalarWhereInput[]
+  id?: Prisma.IntFilter<"Laporan"> | number
+  token?: Prisma.StringFilter<"Laporan"> | string
+  judul?: Prisma.StringFilter<"Laporan"> | string
+  kategori?: Prisma.EnumKategoriLaporanFilter<"Laporan"> | $Enums.KategoriLaporan
+  tanggalKejadian?: Prisma.DateTimeFilter<"Laporan"> | Date | string
+  lokasiKejadian?: Prisma.StringFilter<"Laporan"> | string
+  deskripsi?: Prisma.StringFilter<"Laporan"> | string
+  lampiran?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  pernyataanSah?: Prisma.BoolFilter<"Laporan"> | boolean
+  tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
+  dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
+  diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
+  pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
+}
+
+export type LaporanCreateManyPemilikInput = {
+  id?: number
+  token: string
+  judul: string
+  kategori?: $Enums.KategoriLaporan
+  tanggalKejadian: Date | string
+  lokasiKejadian: string
+  deskripsi: string
+  lampiran?: string | null
+  pernyataanSah?: boolean
+  tersedia?: boolean
+  dibuatPada?: Date | string
+  diperbaruiPada?: Date | string
+}
+
+export type LaporanUpdateWithoutPemilikInput = {
+  token?: Prisma.StringFieldUpdateOperationsInput | string
+  judul?: Prisma.StringFieldUpdateOperationsInput | string
+  kategori?: Prisma.EnumKategoriLaporanFieldUpdateOperationsInput | $Enums.KategoriLaporan
+  tanggalKejadian?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lokasiKejadian?: Prisma.StringFieldUpdateOperationsInput | string
+  deskripsi?: Prisma.StringFieldUpdateOperationsInput | string
+  lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tindakLanjut?: Prisma.TindakLanjutUpdateManyWithoutLaporanNestedInput
+}
+
+export type LaporanUncheckedUpdateWithoutPemilikInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  token?: Prisma.StringFieldUpdateOperationsInput | string
+  judul?: Prisma.StringFieldUpdateOperationsInput | string
+  kategori?: Prisma.EnumKategoriLaporanFieldUpdateOperationsInput | $Enums.KategoriLaporan
+  tanggalKejadian?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lokasiKejadian?: Prisma.StringFieldUpdateOperationsInput | string
+  deskripsi?: Prisma.StringFieldUpdateOperationsInput | string
+  lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tindakLanjut?: Prisma.TindakLanjutUncheckedUpdateManyWithoutLaporanNestedInput
+}
+
+export type LaporanUncheckedUpdateManyWithoutPemilikInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   token?: Prisma.StringFieldUpdateOperationsInput | string
   judul?: Prisma.StringFieldUpdateOperationsInput | string
@@ -672,7 +889,9 @@ export type LaporanSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   tersedia?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
+  pemilikId?: boolean
   tindakLanjut?: boolean | Prisma.Laporan$tindakLanjutArgs<ExtArgs>
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
   _count?: boolean | Prisma.LaporanCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["laporan"]>
 
@@ -689,6 +908,8 @@ export type LaporanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   tersedia?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
+  pemilikId?: boolean
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
 }, ExtArgs["result"]["laporan"]>
 
 export type LaporanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -704,6 +925,8 @@ export type LaporanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   tersedia?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
+  pemilikId?: boolean
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
 }, ExtArgs["result"]["laporan"]>
 
 export type LaporanSelectScalar = {
@@ -719,20 +942,27 @@ export type LaporanSelectScalar = {
   tersedia?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
+  pemilikId?: boolean
 }
 
-export type LaporanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "token" | "judul" | "kategori" | "tanggalKejadian" | "lokasiKejadian" | "deskripsi" | "lampiran" | "pernyataanSah" | "tersedia" | "dibuatPada" | "diperbaruiPada", ExtArgs["result"]["laporan"]>
+export type LaporanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "token" | "judul" | "kategori" | "tanggalKejadian" | "lokasiKejadian" | "deskripsi" | "lampiran" | "pernyataanSah" | "tersedia" | "dibuatPada" | "diperbaruiPada" | "pemilikId", ExtArgs["result"]["laporan"]>
 export type LaporanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tindakLanjut?: boolean | Prisma.Laporan$tindakLanjutArgs<ExtArgs>
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
   _count?: boolean | Prisma.LaporanCountOutputTypeDefaultArgs<ExtArgs>
 }
-export type LaporanIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
-export type LaporanIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type LaporanIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
+}
+export type LaporanIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
+}
 
 export type $LaporanPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Laporan"
   objects: {
     tindakLanjut: Prisma.$TindakLanjutPayload<ExtArgs>[]
+    pemilik: Prisma.$UserPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
@@ -747,6 +977,7 @@ export type $LaporanPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     tersedia: boolean
     dibuatPada: Date
     diperbaruiPada: Date
+    pemilikId: string | null
   }, ExtArgs["result"]["laporan"]>
   composites: {}
 }
@@ -1142,6 +1373,7 @@ readonly fields: LaporanFieldRefs;
 export interface Prisma__LaporanClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   tindakLanjut<T extends Prisma.Laporan$tindakLanjutArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Laporan$tindakLanjutArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TindakLanjutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  pemilik<T extends Prisma.Laporan$pemilikArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Laporan$pemilikArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1183,6 +1415,7 @@ export interface LaporanFieldRefs {
   readonly tersedia: Prisma.FieldRef<"Laporan", 'Boolean'>
   readonly dibuatPada: Prisma.FieldRef<"Laporan", 'DateTime'>
   readonly diperbaruiPada: Prisma.FieldRef<"Laporan", 'DateTime'>
+  readonly pemilikId: Prisma.FieldRef<"Laporan", 'String'>
 }
     
 
@@ -1437,6 +1670,10 @@ export type LaporanCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensi
    */
   data: Prisma.LaporanCreateManyInput | Prisma.LaporanCreateManyInput[]
   skipDuplicates?: boolean
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LaporanIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1507,6 +1744,10 @@ export type LaporanUpdateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensi
    * Limit how many Laporans to update.
    */
   limit?: number
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LaporanIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1597,6 +1838,25 @@ export type Laporan$tindakLanjutArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.TindakLanjutScalarFieldEnum | Prisma.TindakLanjutScalarFieldEnum[]
+}
+
+/**
+ * Laporan.pemilik
+ */
+export type Laporan$pemilikArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
 }
 
 /**

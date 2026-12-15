@@ -10,4 +10,8 @@
  */
 export type * from './models/Laporan'
 export type * from './models/TindakLanjut'
+export type * from './models/User'
+export type * from './models/Session'
+export type * from './models/Account'
+export type * from './models/Verification'
 export type * from './commonInputTypes'
