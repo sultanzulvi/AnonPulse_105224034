@@ -8,10 +8,18 @@ export const daftarKategoriLaporan = [
   "lainnya",
 ] as const;
 
-export const skemaLaporan = z.object({
-  judul: z.string().min(5, "Judul minimal 5 karakter").max(100, "Judul maksimal 100 karakter"),
+export const skemaLaporan = z.strictObject({
+  judul: z
+    .string()
+    .trim()
+    .min(3, "Judul minimal 3 karakter")
+    .max(100, "Judul maksimal 100 karakter"),
   kategori: z.enum(daftarKategoriLaporan),
-  deskripsi: z.string().min(10, "Deskripsi minimal 10 karakter").max(1000, "Deskripsi maksimal 1000 karakter"),
+  deskripsi: z
+    .string()
+    .trim()
+    .min(10, "Deskripsi minimal 10 karakter")
+    .max(1000, "Deskripsi maksimal 1000 karakter"),
   // Modul 7: "true" -> true, "false" -> false; nilai lain ditolak
   tersedia: z.stringbool(),
 });

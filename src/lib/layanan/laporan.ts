@@ -45,6 +45,21 @@ export function daftarLaporanMilik(p: Pengguna) {
   });
 }
 
+export function ambilLaporanMilik(p: Pengguna, id: number) {
+  return prisma.laporan.findFirst({
+    where: { id, ...cakupanLaporan(p) },
+    select: {
+      id: true,
+      token: true,
+      judul: true,
+      kategori: true,
+      deskripsi: true,
+      tersedia: true,
+      pemilikId: true,
+    },
+  });
+}
+
 export async function hapusLaporanMilik(p: Pengguna, id: number) {
   const hasil = await prisma.laporan.deleteMany({
     where: { id, ...cakupanLaporan(p) },

@@ -1,6 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "../../../../../generated/prisma/client";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
 import { cariLaporan } from "@/lib/dal/laporan";
 import { bacaJson, problem, problemValidasi } from "@/lib/problem";
@@ -57,6 +59,18 @@ export async function GET(request: Request) {
 
 // POST /api/v1/laporan
 export async function POST(request: Request) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+  if (!boleh(p, "laporan:buat")) {
+    return problem(403, "Forbidden", {
+      detail: "Peran Anda tidak memiliki izin ini.",
+    });
+  }
+
   const body = await bacaJson(request);
   if (!body.ok) return body.response;
 
@@ -80,6 +94,7 @@ export async function POST(request: Request) {
         tersedia: hasil.data.tersedia,
         lampiran: hasil.data.lampiran ?? null,
         pernyataanSah: true,
+        pemilikId: p.id,
       },
       select: kolomLaporanApi,
     });
