@@ -1,13 +1,34 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ambilLaporanDetail } from "@/lib/data";
+import { sesiWajib } from "@/lib/dal";
+import { ambilLaporanMilik } from "@/lib/layanan/laporan";
 import FormUbahLaporan from "@/components/FormUbahLaporan";
 
-export default async function EditLaporanPage({
+export default function EditLaporanPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  return (
+    <Suspense
+      fallback={
+        <p className="mx-auto max-w-2xl text-sm text-zinc-400">
+          Memuat formulir ubah laporan...
+        </p>
+      }
+    >
+      <KontenEditLaporan params={params} />
+    </Suspense>
+  );
+}
+
+async function KontenEditLaporan({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const p = await sesiWajib(); // wajib sesi valid di server
   const { id: rawId } = await params;
   const id = Number(rawId);
 
@@ -15,7 +36,8 @@ export default async function EditLaporanPage({
     notFound();
   }
 
-  const laporan = await ambilLaporanDetail(id);
+  // Kepemilikan ditegakkan di server: pengguna lain menerima 404 anti-enumeration
+  const laporan = await ambilLaporanMilik(p, id);
   if (!laporan) {
     notFound();
   }
@@ -30,8 +52,12 @@ export default async function EditLaporanPage({
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Ubah Data Laporan</h1>
-        <p className="mt-1 text-xs font-mono text-zinc-400">Token: {laporan.token}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-white">
+          Ubah Data Laporan
+        </h1>
+        <p className="mt-1 text-xs font-mono text-zinc-400">
+          Token: {laporan.token}
+        </p>
       </div>
 
       <FormUbahLaporan laporan={laporan} />

@@ -21,6 +21,12 @@ describe("GET /api/v1/cuaca", () => {
     });
   });
 
+  it("400 Problem Details bila parameter koordinat tidak valid", async () => {
+    const res = await GET(new Request("http://localhost/api/v1/cuaca?lat=999"));
+    expect(res.status).toBe(400);
+    expect(res.headers.get("Content-Type")).toContain("application/problem+json");
+  });
+
   it("503 Problem Details bila layanan gagal", async () => {
     vi.mocked(ambilCuaca).mockResolvedValue(null);
 

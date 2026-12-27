@@ -124,3 +124,32 @@ Dokumen ini mencatat transparansi penggunaan kecerdasan buatan (_generative AI_)
   - Menjalankan uji regresi baseline T1 & T2 (`npm run test:crypto` → **13/13 lulus**) serta seluruh rangkaian Vitest proyek (`npx vitest run` → **54/54 lulus** setelah penambahan T3) dan kompilasi tipe (`npx tsc --noEmit` → exit `0`).
   - Menjalankan `npx tsx scripts/ukur-tugas3.ts` untuk memverifikasi angka empiris nyata (overhead X25519 `60 B` vs RSA-3072 OAEP `412 B`, tanda tangan Ed25519 `64 B` vs RSA-3072 PSS `384 B`, serta waktu rata-rata tiap operasi).
   - Menjalankan `npx tsx scripts/kelola-kunci.ts simulasi` dan `git check-ignore -v keys/contoh.key .keys/enc-2026-01.key .env.local` serta meninjau kode secara manual guna memastikan nol *hardcode* kunci privat dan nol kebocoran plaintext/rahasia ke `src/lib/log-keamanan.ts` atau stdout.
+
+***
+
+## Tugas 3 Pengembangan Aplikasi Web (Milestone 3: API Terintegrasi, Autentikasi, dan Keamanan — `v0.3`)
+
+- **Alat AI:** Antigravity (Google DeepMind)
+- **Tujuan Penggunaan:**
+  - Melakukan *gap analysis* menyeluruh terhadap repositori AnonPulse untuk seluruh kriteria Tugas 3 PAW (Bagian A1–A4 dan B1–B4) tanpa merusak fitur & uji Tugas 3 Kriptografi.
+  - Menyeragamkan kontrak RESTful API (`/api/v1/**`) dan standar galat RFC 9457 (`src/lib/problem.ts`, termasuk `problemInternal()` `500`), menambahkan `POST /api/v1/laporan/{id}/tindak-lanjut`, serta menyinkronkan `docs/api/openapi.yaml` hingga 0 error & 0 warning di Redocly CLI.
+  - Menyempurnakan integrasi layanan eksternal Open-Meteo (`AbortSignal.timeout(5000)`, 4 jenis kegagalan, `"use cache"` `cacheLife("minutes")`, `KartuCuaca` di `/pantau` & `/lapor`), 5 kondisi antarmuka (`loading.tsx`, *empty state*, *partial failure*, `error.tsx`), dan translator RFC 9457 sisi klien (`src/lib/terjemah-problem.ts`).
+  - Membersihkan kode mati duplikasi autentikasi Modul 5 (`src/lib/sesi.ts`, `src/app/masuk/actions.ts`, `src/app/latihan/`), menutup celah otorisasi/IDOR pada Server Actions `/pantau/actions.ts`, `/pantau/tindak-lanjut-actions.ts`, dan `/pantau/[id]/edit/page.tsx`, serta menambahkan `X-Frame-Options: DENY` di `next.config.ts`.
+  - Mengaktifkan kembali seluruh berkas uji API & aksi di `vitest.config.mts`, melengkapi uji endpoint/keamanan (`tests/api/tindak-lanjut-verifikasi.test.ts`, pembaruan `laporan.test.ts`, `laporan-id.test.ts`, `akses-laporan.test.ts`, `hapus-laporan.test.ts`), memverifikasi E2E Playwright, serta memperbarui `docs/keamanan.md`, `README.md`, dan `.env*.example`.
+- **Ringkasan Perintah (Prompt):**
+  1. *Step 0 (Gap Analysis):* Membaca seluruh Route Handlers, `problem.ts`, layanan eksternal, autentikasi/otorisasi, `openapi.yaml`, `docs/keamanan.md`, dan menjalankan baseline (`tsc`, Redocly lint, Vitest).
+  2. *Step 1 (A1 & A4):* Menyeragamkan status code RFC 9457 (`400`/`401`/`403`/`404`/`409`/`422`/`500`), menambahkan `urutan` & `POST /tindak-lanjut`, dan menyinkronkan `docs/api/openapi.yaml`.
+  3. *Step 2 (A3):* Memperkuat `src/lib/eksternal/cuaca.ts` (timeout 5 detik, 4 mode kegagalan, `"use cache"` `minutes`), memperbarui `KartuCuaca`, `pantau` (`loading`, kosong, `error`), `/lapor`, dan `terjemah-problem.ts`.
+  4. *Step 3 (B1 & B2):* Menghapus duplikasi auth Modul 5, mengamankan seluruh Server Actions & halaman edit `/pantau` dengan sesi + RBAC + kepemilikan, dan melengkapi `X-Frame-Options: DENY`.
+  5. *Step 4 (A2 & B3):* Mengaktifkan seluruh suite uji API/keamanan di Vitest terhadap `produk_uji`, menambahkan uji `tindak-lanjut` & `verifikasi`, serta memverifikasi Playwright E2E.
+  6. *Step 5 (Dokumentasi):* Memperbarui `docs/keamanan.md`, `README.md`, `.env.example`, `.env.test.example`, dan `AI_LOG.md` berdasarkan hasil uji aktual.
+- **Bagian yang Dipakai / Direvisi Secara Manual & Pemeriksaan Kritis:**
+  - Memeriksa keluaran audit awal yang menemukan 6 berkas uji API/aksi tidak ikut tereksekusi pada `npx vitest run` dan masih memakai guard `produk_test`; direvisi melalui `vitest.config.mts` & `pastikanDbUji()`.
+  - Memeriksa celah otorisasi kritis pada `src/app/pantau/actions.ts`, `src/app/pantau/tindak-lanjut-actions.ts`, dan `src/app/pantau/[id]/edit/page.tsx` serta membersihkan sisa auth tiruan Modul 5 tanpa merusak rute Better Auth `/masuk` maupun alur tanda tangan Ed25519 Tugas 3 Kriptografi.
+  - Memperbaiki *stale route types* `.next/types` pasca-penghapusan `/latihan` dengan `npx next typegen` dan memastikan 0 error pada `npx tsc --noEmit`.
+- **Cara Memeriksa Kebenaran secara Mandiri:**
+  - `npx @redocly/cli lint docs/api/openapi.yaml` → **Valid: 0 error, 0 warning**.
+  - `npx vitest run` → **16 berkas, 110 / 110 lulus** (mencakup unit, seluruh endpoint `/api/v1/*`, keamanan RBAC/IDOR, Server Actions, DAL `produk_uji`, dan Kriptografi T3).
+  - `npm run test:crypto` → **13 / 13 lulus** (Kriptografi T1 & T2 tidak mengalami regresi).
+  - `CI=1 npx playwright test` (setelah `seed-uji.ts` pada `produk_uji`) → **9 / 9 lulus** (3 setup + 5 kontrol akses + 1 alur tambah laporan).
+  - `npx tsc --noEmit` (exit `0`), `npm run lint` (0 error), dan `git grep` pola berbahaya (`dangerouslySetInnerHTML`/`queryRawUnsafe`/`DEMO_EMAIL`) di `src/` kosong.

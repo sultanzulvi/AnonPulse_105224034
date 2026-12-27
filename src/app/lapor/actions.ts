@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -87,6 +87,8 @@ export async function kirimLaporan(
     return { pesan: "Terjadi kesalahan internal server saat menyimpan laporan." };
   }
 
+  // Batas keamanan: jalur pelaporan anonim (zero-login, write-only, terenkripsi X25519+Ed25519, tanpa akses baca/ubah/hapus milik pengguna lain)
   revalidatePath("/pantau");
+  updateTag("laporan");
   redirect("/pantau");
 }

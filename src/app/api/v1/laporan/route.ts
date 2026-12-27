@@ -5,8 +5,15 @@ import { ambilSesi } from "@/lib/dal";
 import { boleh } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
 import { cariLaporan } from "@/lib/dal/laporan";
-import { bacaJson, problem, problemValidasi } from "@/lib/problem";
+import {
+  bacaJson,
+  problem,
+  problemInternal,
+  problemValidasi,
+} from "@/lib/problem";
 import { skemaKueriLaporan, skemaPostLaporan } from "@/lib/skema";
+import { kirimLaporanTerenkripsi } from "@/lib/crypto/alur-laporan";
+import { ambilKonteksPenandaTanganAktif } from "@/lib/crypto/runtime-kunci";
 
 export const kolomLaporanApi = {
   id: true,
@@ -18,11 +25,20 @@ export const kolomLaporanApi = {
   deskripsi: true,
   tersedia: true,
   lampiran: true,
+  keyIdEnkripsi: true,
+  keyIdTandaTangan: true,
   dibuatPada: true,
   diperbaruiPada: true,
 } as const;
 
-// GET /api/v1/laporan?halaman=1&batas=10&kategori=pelecehan
+const petaUrutan = {
+  id_asc: { id: "asc" as const },
+  id_desc: { id: "desc" as const },
+  terbaru: { dibuatPada: "desc" as const },
+  terlama: { dibuatPada: "asc" as const },
+};
+
+// GET /api/v1/laporan?halaman=1&batas=10&kategori=pelecehan&urutan=id_asc
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const kueri = skemaKueriLaporan.safeParse(Object.fromEntries(searchParams));
@@ -33,28 +49,32 @@ export async function GET(request: Request) {
     });
   }
 
-  const { halaman, batas, kategori, q } = kueri.data;
+  const { halaman, batas, kategori, q, urutan } = kueri.data;
 
-  // Pencarian berbasis parameter q (Modul 11 A05)
-  if (q !== undefined && q.length > 0) {
-    const hasilCari = await cariLaporan(q);
-    return Response.json(hasilCari);
+  try {
+    // Pencarian berbasis parameter q (Modul 11 A05 — query builder berparameter)
+    if (q !== undefined && q.length > 0) {
+      const hasilCari = await cariLaporan(q);
+      return Response.json(hasilCari);
+    }
+
+    const where = kategori ? { kategori } : {};
+
+    const [data, total] = await prisma.$transaction([
+      prisma.laporan.findMany({
+        where,
+        select: kolomLaporanApi,
+        orderBy: petaUrutan[urutan],
+        skip: (halaman - 1) * batas,
+        take: batas,
+      }),
+      prisma.laporan.count({ where }),
+    ]);
+
+    return Response.json({ data, meta: { halaman, batas, total } });
+  } catch {
+    return problemInternal();
   }
-
-  const where = kategori ? { kategori } : {};
-
-  const [data, total] = await prisma.$transaction([
-    prisma.laporan.findMany({
-      where,
-      select: kolomLaporanApi,
-      orderBy: { id: "asc" },
-      skip: (halaman - 1) * batas,
-      take: batas,
-    }),
-    prisma.laporan.count({ where }),
-  ]);
-
-  return Response.json({ data, meta: { halaman, batas, total } });
 }
 
 // POST /api/v1/laporan
@@ -79,13 +99,17 @@ export async function POST(request: Request) {
     return problemValidasi(hasil.error);
   }
 
-  const tokenAcak =
-    "TKN-" + Math.random().toString(36).substring(2, 8).toUpperCase();
-
   try {
+    const { registri, kunciPrivatSigAktif } = ambilKonteksPenandaTanganAktif();
+    const hasilKripto = kirimLaporanTerenkripsi({
+      kronologiMentah: hasil.data.deskripsi,
+      registri,
+      kunciPrivatSigAktif,
+    });
+
     const dibuat = await prisma.laporan.create({
       data: {
-        token: tokenAcak,
+        token: hasilKripto.kodeLaporan,
         judul: hasil.data.judul,
         kategori: hasil.data.kategori,
         tanggalKejadian: hasil.data.tanggalKejadian,
@@ -94,6 +118,12 @@ export async function POST(request: Request) {
         tersedia: hasil.data.tersedia,
         lampiran: hasil.data.lampiran ?? null,
         pernyataanSah: true,
+        paketHibrida: JSON.stringify(hasilKripto.paketHibrida),
+        keyIdEnkripsi: hasilKripto.paketHibrida.kid,
+        hashLaporan: hasilKripto.hashLaporan,
+        buktiTerima: JSON.stringify(hasilKripto.buktiTerima.payload),
+        tandaTanganBukti: hasilKripto.buktiTerima.tandaTangan,
+        keyIdTandaTangan: hasilKripto.buktiTerima.kidSig,
         pemilikId: p.id,
       },
       select: kolomLaporanApi,
@@ -120,7 +150,6 @@ export async function POST(request: Request) {
         errors: { judul: ["Judul laporan sudah terdaftar."] },
       });
     }
-    throw e;
+    return problemInternal();
   }
 }
-

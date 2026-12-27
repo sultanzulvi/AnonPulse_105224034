@@ -1,60 +1,94 @@
-# Kebijakan Keamanan & Matriks Akses — AnonPulse
+# Dokumentasi Keamanan, Otorisasi, dan Evaluasi Risiko — AnonPulse (`v0.3`)
 
-Dokumen ini memuat matriks kontrol akses berbasis peran (*Role-Based Access Control* / RBAC) dan aturan kepemilikan objek pada platform pelaporan insiden kampus **AnonPulse** (entitas utama: `Laporan`, peran: `PENGGUNA` dan `ADMIN`).
-
-## Matriks Akses (`resource:aksi`)
-
-Prinsip yang diterapkan adalah ***deny by default*** (izin yang tidak tercantum otomatis ditolak) dan ***least privilege*** (setiap peran hanya menerima izin minimum yang diperlukan). Sumber kebenaran tunggal matriks ini didefinisikan di `src/lib/otorisasi.ts`.
-
-| Aksi / Izin (`resource:aksi`) | Tamu (Tanpa Sesi) | `PENGGUNA` (Pelapor) | `ADMIN` (Satgas / Pengelola) |
-| :--- | :---: | :---: | :---: |
-| Melihat daftar pantau publik (`/pantau`, `GET /api/v1/laporan`) | Ya | Ya | Ya |
-| Membuat laporan (`laporan:buat`) | Tidak (`401`) | Ya | Ya |
-| Melihat / mengubah / menghapus laporan milik sendiri | Tidak (`401`) | Ya | Ya |
-| Melihat / mengubah / menghapus laporan milik pengguna lain (`laporan:kelola-semua`) | Tidak (`401`) | Tidak (`404`) | Ya |
-| Melihat daftar pengguna (`pengguna:lihat`, `GET /api/v1/pengguna`) | Tidak (`401`) | Tidak (`403`) | Ya |
-| Mengubah peran pengguna (`pengguna:ubah-peran`) | Tidak (`401`) | Tidak (`403`) | Ya |
-
-## Aturan Kepemilikan Objek (`pemilikId`)
-
-- Model `Laporan` menyimpan kolom opsional `pemilikId String?` yang berelasi ke `User.id` (`onDelete: Cascade`) dengan indeks `@@index([pemilikId])`.
-- Saat membuat laporan melalui `buatLaporanMilik(p, data)`, nilai `pemilikId` **selalu diambil dari sesi server** (`p.id`), tidak pernah dari *body* permintaan atau input formulir.
-- Cakupan kueri ditegakkan pada fungsi `cakupanLaporan(p)` di `src/lib/otorisasi.ts`:
-  - Untuk `ADMIN` (pemegang izin `"laporan:kelola-semua"`): mengembalikan `{}` (akses seluruh laporan, termasuk laporan lama dengan `pemilikId = null`).
-  - Untuk `PENGGUNA`: mengembalikan `{ pemilikId: p.id }` sehingga kueri `findMany`, `findFirst`, `updateMany`, dan `deleteMany` hanya menyentuh laporan miliknya sendiri.
-
-## Semantik Kode Status Penolakan
-
-- **`401 Unauthorized`** (`application/problem+json`): pengguna belum masuk atau cookie/sesi tidak valid.
-- **`403 Forbidden`** (`application/problem+json`): pengguna terautentikasi, tetapi perannya tidak memiliki izin `resource:aksi` yang disyaratkan (contoh: `PENGGUNA` mengakses `GET /api/v1/pengguna`).
-- **`404 Not Found`** (`application/problem+json`): objek tidak ada **atau** berada di luar cakupan kepemilikan pengguna (contoh: `PENGGUNA B` mengakses atau menghapus `Laporan` milik `PENGGUNA A`). Respons `404` dipakai agar penyerang tidak dapat memastikan keberadaan ID milik pengguna lain (*anti-enumeration* / mitigasi OWASP A01:2025 IDOR).
-
+Dokumen ini menjadi acuan tunggal rancangan autentikasi, matriks hak akses, pemetaan risiko **OWASP Top 10:2025**, laporan pengujian keamanan otomatis, serta keterbatasan & risiko residual untuk **Tugas 3 Pengembangan Aplikasi Web (Milestone 3, Bagian B)** pada platform pelaporan insiden kampus **AnonPulse**.
 
 ---
 
-## Evaluasi Risiko dan Bukti Verifikasi OWASP Top 10:2025 (Modul 11)
+## 1. Konfigurasi Autentikasi, Sesi, dan Proteksi Berlapis
 
-Tabel berikut merangkum enam kategori risiko OWASP Top 10:2025 (tujuh titik uji) yang telah direproduksi, dimitigasi, dan diverifikasi pada produk **AnonPulse** di lingkungan lokal (`http://localhost:3000`).
+### 1.1 Pustaka & Strategi Sesi
+- **Pustaka Autentikasi:** **Better Auth (`better-auth@1.7.30`)** terhubung langsung ke PostgreSQL 18 melalui `prismaAdapter(prisma, { provider: "postgresql" })` ([src/lib/auth.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/src/lib/auth.ts)). Seluruh kode autentikasi tiruan sisa latihan Modul 5 (`src/lib/sesi.ts`, `src/app/masuk/actions.ts`, `DEMO_EMAIL`) telah dihapus sehingga hanya ada **satu alur autentikasi aktif**.
+- **Strategi Sesi:** Sesi basis data (*stateful session*) pada tabel `session` dengan masa aktif 7 hari dan cookie `better-auth.session_token` beratribut **`HttpOnly`** dan **`SameSite=Lax`** (dikelola plugin `nextCookies()` sebagai elemen terakhir array `plugins`).
+- **Penyimpanan Kata Sandi:** Fungsi hash lambat **`scrypt`** bawaan Better Auth (panjang kata sandi wajib 8–128 karakter) serta modul mandiri [src/lib/crypto/password.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/src/lib/crypto/password.ts) (`N=16384, r=8, p=1`, perbandingan `timingSafeEqual`).
+- **Pencegahan Injeksi Peran:** Kolom `user.additionalFields.role` (`PENGGUNA | ADMIN`) menetapkan `defaultValue: "PENGGUNA"` dan **`input: false`** sehingga nilai `role` dari body pendaftaran otomatis diabaikan; promosi akun ke `ADMIN` hanya melalui skrip operator lokal [prisma/jadikan-admin.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/prisma/jadikan-admin.ts).
+- **Pembatasan Percobaan Login & Pesan Netral:** `rateLimit` aktif pada `src/lib/auth.ts` (`window: 60` detik, `max: 100` global, dan **`max: 5` per 60 detik** pada `/sign-in/email`). Server Action `masuk` ([src/app/(auth)/actions.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/src/app/(auth)/actions.ts)) selalu mengembalikan pesan netral `"Email atau kata sandi salah."` agar keberadaan akun tidak dapat ditebak.
 
-| Kategori | Ancaman pada produk | Kontrol | Bukti sebelum | Bukti sesudah |
+### 1.2 Arsitektur Proteksi Berlapis (4 Lapisan)
+1. **Pengalihan Optimistik (`src/proxy.ts`):** Hanya memeriksa keberadaan cookie (`getSessionCookie`) untuk mengalihkan tamu pada rute `/dasbor/:path*`, `/admin/:path*`, `/lapor/:path*`, dan `/pantau/:id/edit` ke `/masuk`. Lapisan ini **bukan** batas keamanan akhir.
+2. **Data Access Layer (`src/lib/dal.ts`, `src/lib/otorisasi.ts`, `src/lib/layanan/laporan.ts`, `src/lib/dal/laporan.ts`):** `ambilSesi()` (di-memoisasi per permintaan via React `cache()`), `sesiWajib()`, matriks izin `IZIN` berbasis *deny-by-default*, serta filter kepemilikan `cakupanLaporan(p)` (`{}` untuk `ADMIN`, `{ pemilikId: p.id }` untuk `PENGGUNA`).
+3. **Server Actions:** Pemeriksaan `ambilSesi()`, `boleh()`, dan `cakupanLaporan(p)` ditegakkan pada `src/app/dasbor/actions.ts` (`buatLaporan`, `hapusLaporan`), `src/app/pantau/actions.ts` (`ubahLaporan`, `hapusLaporan`), dan `src/app/pantau/tindak-lanjut-actions.ts` (`tambahTindakLanjut`, `hapusTindakLanjut`). Jalur pelaporan anonim terenkripsi `src/app/lapor/actions.ts` bersifat *zero-login write-only* tanpa akses baca/ubah/hapus milik pengguna lain.
+4. **Route Handlers (`/api/v1/**`):** Memeriksa `ambilSesi()` (`401`), `boleh()` (`403`), validasi `z.strictObject` (`400`/`422`), dan cakupan kepemilikan `updateMany`/`deleteMany`/`findFirst` (`404` anti-enumeration), dengan seluruh galat berformat **RFC 9457 (`application/problem+json`)** melalui [src/lib/problem.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/src/lib/problem.ts).
+
+### 1.3 Konfigurasi Security Headers (`next.config.ts`)
+- `poweredByHeader: false` (menghilangkan header `X-Powered-By: Next.js`).
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline' ['unsafe-eval' hanya dev]; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+- `X-Frame-Options: DENY` (perlindungan *clickjacking* berlapis bersama `frame-ancestors 'none'`).
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+
+---
+
+## 2. Matriks Hak Akses (RBAC + Kepemilikan Objek)
+
+Prinsip yang ditegakkan adalah ***deny by default*** dan ***least privilege*** (sumber kebenaran di [src/lib/otorisasi.ts](file:///c:/Kuliah/Sem5/Aplikasi/anonpulse/src/lib/otorisasi.ts)).
+
+| Rute / Aksi / Endpoint API | Izin (`resource:aksi`) | Tamu / Pelapor Anonim | `PENGGUNA` (Terdaftar / Pemilik) | `ADMIN` (Petugas Satgas / Pengelola) |
+| :--- | :--- | :---: | :---: | :---: |
+| `/`, `/pantau`, `/pantau/[id]`, `GET /api/v1/laporan` | Publik (baca-saja) | Ya (`200`) | Ya (`200`) | Ya (`200`) |
+| `GET /api/v1/cuaca`, `GET /api/v1/laporan/{id}/tindak-lanjut`, `GET /api/v1/laporan/{id}/verifikasi` | Publik (audit & cuaca) | Ya (`200`) | Ya (`200`) | Ya (`200`) |
+| Server Action `kirimLaporan` (`src/app/lapor/actions.ts`) | Anonim *write-only* (X25519+Ed25519) | Ya (tanpa PII/`pemilikId`) | Ya | Ya |
+| Halaman `/lapor`, `/dasbor`, `POST /api/v1/laporan`, Action `buatLaporan` | `laporan:buat` | Tidak (`/masuk` / `401`) | Ya (`201`, `pemilikId = p.id`) | Ya (`201`, `pemilikId = p.id`) |
+| `GET /api/v1/laporan/{id}`, `PATCH /api/v1/laporan/{id}`, `DELETE /api/v1/laporan/{id}` (**milik sendiri**) | Kepemilikan (`pemilikId`) | Tidak (`401`) | Ya (`200`/`204`) | Ya (`200`/`204`) |
+| `GET`/`PATCH`/`DELETE /api/v1/laporan/{id}`, `/pantau/[id]/edit`, Action `ubahLaporan`/`hapusLaporan` (**milik orang lain**) | `laporan:kelola-semua` | Tidak (`401` / `/masuk`) | **Tidak (`404` anti-enumeration)** | Ya (`200`/`204`) |
+| `POST /api/v1/laporan/{id}/tindak-lanjut`, Action `tambahTindakLanjut` / `hapusTindakLanjut` | `laporan:kelola-semua` | Tidak (`401`) | Tidak (`403` / ditolak) | Ya (`201` + Ed25519) |
+| `GET /api/v1/pengguna` | `pengguna:lihat` | Tidak (`401`) | Tidak (`403`) | Ya (`200`, DTO minimal) |
+| Ubah peran pengguna (`pengguna:ubah-peran`) | `pengguna:ubah-peran` | Tidak (`401`) | Tidak (`403`) | Ya (via CLI / admin) |
+
+**Aturan Kepemilikan (`pemilikId`) & Semantik Penolakan:**
+- `pemilikId` selalu ditetapkan dari sesi server (`p.id`), dan skema Zod `z.strictObject` menolak field asing `pemilikId` dari payload (`422`).
+- **`401 Unauthorized`**: tanpa sesi valid. **`403 Forbidden`**: sesi valid tetapi peran tidak memiliki izin. **`404 Not Found`**: objek tidak ada atau milik pengguna lain (*anti-enumeration* / mitigasi IDOR).
+
+---
+
+## 3. Pemetaan Risiko & Mitigasi OWASP Top 10:2025 (7 Kategori)
+
+| Kategori OWASP Top 10:2025 | Ancaman Spesifik di AnonPulse | Kontrol Mitigasi | Alasan Pemilihan Mitigasi | Bukti Implementasi & Verifikasi |
 | :--- | :--- | :--- | :--- | :--- |
-| **A01** (Broken Access Control) | Pengguna lain (`budi@contoh.test`) mengubah judul laporan ID `7` milik `ani@contoh.test` lewat `PATCH /api/v1/laporan/[id]` (IDOR). | Validasi `id` & `z.strictObject` (`422`), `prisma.laporan.updateMany` dengan cakupan `p.peran === "ADMIN" ? {} : { pemilikId: p.id }`, respons `404` bila `count === 0`, dan uji regresi Vitest. | [bukti/a01-sebelum.txt](bukti/a01-sebelum.txt) (`HTTP/1.1 200 OK`, judul berubah menjadi `"Diubah oleh Budi"`) | [bukti/a01-sesudah.txt](bukti/a01-sesudah.txt) (`HTTP/1.1 404 Not Found`), Ani & Admin `200`, serta [tests/api/laporan-idor.test.ts](../tests/api/laporan-idor.test.ts) (`3/3` lulus) |
-| **A05 SQL** (Injection) | Payload `%' OR 1=1 -- ` pada pencarian `GET /api/v1/laporan?q=` mengubah klausa `WHERE` sehingga laporan tersembunyi (`tersedia: false`, ID `8`) ikut bocor. | Mengganti `$queryRawUnsafe` dengan *query builder* `prisma.laporan.findMany` (`contains`, `mode: "insensitive"`, `take: 50`) di `src/lib/dal/laporan.ts` dan batas `q` maks. 50 karakter dengan Zod. | [bukti/a05-sql-sebelum.txt](bukti/a05-sql-sebelum.txt) (8 baris tampil termasuk ID `8` dengan `tersedia: false`) | [bukti/a05-sql-sesudah.txt](bukti/a05-sql-sesudah.txt) (`[]` array kosong; `q > 50` karakter dijawab `400`) |
-| **A05 XSS** (Stored XSS) | Payload `<img src=x onerror="alert('XSS ' + document.domain)">` di `laporan.deskripsi` dieksekusi browser saat dirender dengan `dangerouslySetInnerHTML` pada `/pantau/[id]`. | Menghapus `dangerouslySetInnerHTML`, merender `{laporan.deskripsi}` sebagai teks React standar dengan `whitespace-pre-line`, dan memeriksa `git grep` pada `src/` kosong. | [bukti/a05-xss-sebelum.txt](bukti/a05-xss-sebelum.txt) (HTML mentah `<img src=x onerror=...>` tersisip); tangkapan layar PNG dialog browser: **BELUM ADA** | [bukti/a05-xss-sesudah.txt](bukti/a05-xss-sesudah.txt) (HTML ter-*escape* `&lt;img ...&gt;`); tangkapan layar PNG tampilan teks browser: **BELUM ADA** |
-| **A02** (Security Misconfiguration) | Header keamanan (`CSP`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) hilang dan `X-Powered-By: Next.js` bocor pada respons HTTP. | `poweredByHeader: false` dan `headers()` (`source: "/(.*)"`) pada `next.config.ts` dengan CSP statis (`'unsafe-eval'` hanya saat `development`), diverifikasi dengan `scripts/cek-header.mjs`. | [bukti/a02-sebelum.txt](bukti/a02-sebelum.txt) (4 header `HILANG`, `BOCOR x-powered-by: Next.js`, exit `1`) | [bukti/a02-sesudah.txt](bukti/a02-sesudah.txt) (keempat header `OK`, tanpa `x-powered-by`, exit `0`) |
-| **A03** (Software Supply Chain Failures) | Dependensi rentan (termasuk `cross-spawn` critical dan `semver` moderate) pada pohon paket serta risiko kebocoran rahasia di Git / `NEXT_PUBLIC_`. | Audit secrets (hanya `.env.example` terlacak, riwayat `.env`/`.env.local` kosong, `NEXT_PUBLIC_` kosong, `BETTER_AUTH_SECRET` acak $\ge$ 32 karakter), `npm audit fix` tanpa `--force`, `npm ci`, dan `npm audit signatures`. | [bukti/a03-sebelum.txt](bukti/a03-sebelum.txt) (`7 vulnerabilities: 2 moderate, 4 high, 1 critical`) | [bukti/a03-sesudah.txt](bukti/a03-sesudah.txt) (`0 critical`; 5 tersisa ditriase karena butuh `--force` ke `prisma@8.0.1` / `next@16.5.3`; `559` *verified signatures*; `next@16.4.2`) |
-| **A07** (Authentication Failures) | Serangan tebak kata sandi (*brute force*) berulang pada `/api/auth/sign-in/email` tidak dibatasi saat pengembangan. | Mengaktifkan `rateLimit` di `src/lib/auth.ts` (`enabled: true`, `customRules["/sign-in/email"]: { window: 60, max: 5 }`) dengan pesan galat identik untuk akun ada vs tidak ada. | [bukti/a07-sebelum.txt](bukti/a07-sebelum.txt) (8×`401` tanpa pembatasan) | [bukti/a07-sesudah.txt](bukti/a07-sesudah.txt) (5×`401`, 3×`429`) dan [bukti/a07-sesudah-header.txt](bukti/a07-sesudah-header.txt) (`HTTP/1.1 429 Too Many Requests`, `x-retry-after: 60`) |
-| **A09** (Security Logging & Alerting Failures) | Percobaan login gagal dan penolakan akses IDOR tidak meninggalkan jejak log keamanan terstruktur yang aman dari *log injection*. | Modul `src/lib/log-keamanan.ts` (`catatKejadian` JSON satu baris, `samarkanEmail`) dipanggil pada `hooks.after` Better Auth (`login_gagal`) dan `PATCH`/`DELETE` `/api/v1/laporan/[id]` (`akses_ditolak`) tanpa kata sandi, token, atau cookie. | Tidak ada baris log JSON `login_gagal` maupun `akses_ditolak` pada log server sebelum mitigasi | [bukti/a09-sesudah.txt](bukti/a09-sesudah.txt) (5 baris JSON `login_gagal` dengan `b***@contoh.test` dan 1 baris JSON `akses_ditolak` dengan `userId` & `laporanId: 7`) |
-
+| **A01:2025** Broken Access Control | Pengguna lain mengubah/menghapus laporan korban (IDOR) pada API maupun Server Action `/pantau`, atau `PENGGUNA` mengakses daftar akun/mencatat tindak lanjut. | RBAC *deny-by-default* (`src/lib/otorisasi.ts`), filter `cakupanLaporan(p)` atomik pada `updateMany`/`deleteMany`/`findFirst`, respons `404` anti-enumeration, pemeriksaan sesi+peran di seluruh Server Actions & Route Handlers, serta proteksi Origin/CSRF bawaan Next.js & Better Auth. | Menegakkan kepemilikan langsung di klausa `WHERE` mencegah kondisi balap (*TOCTOU*), sementara `404` mencegah enumerasi ID korban oleh penyerang. | `src/app/api/v1/laporan/[id]/route.ts`, `src/app/pantau/actions.ts`, `src/app/pantau/tindak-lanjut-actions.ts`, `src/app/pantau/[id]/edit/page.tsx`; [bukti/a01-sebelum.txt](bukti/a01-sebelum.txt) → [bukti/a01-sesudah.txt](bukti/a01-sesudah.txt); `tests/api/akses-laporan.test.ts` (15/15), `tests/api/laporan-idor.test.ts` (3/3), `tests/aksi/hapus-laporan.test.ts` (8/8), `e2e/akses.spec.ts` (5/5). |
+| **A02:2025** Security Misconfiguration | Header keamanan hilang, `X-Powered-By: Next.js` bocor, atau pesan error Prisma / *stack trace* tampil pada galat 500. | `poweredByHeader: false`, `headers()` di `next.config.ts` (CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`), `problemInternal()` `500` RFC 9457, dan pemisahan secrets ke `.env*` (diabaikan `.gitignore`). | CSP statis + `X-Frame-Options: DENY` kompatibel penuh dengan Next.js Cache Components tanpa menonaktifkan caching halaman publik, dan `problemInternal()` memutus kebocoran informasi internal. | `next.config.ts`, `src/lib/problem.ts`, `scripts/cek-header.mjs`; [bukti/a02-sebelum.txt](bukti/a02-sebelum.txt) → [bukti/a02-sesudah.txt](bukti/a02-sesudah.txt) (exit `0`). |
+| **A03:2025** Software Supply Chain Failures | Dependensi rentan pada `node_modules` (`cross-spawn` critical, `semver` moderate) atau rahasia `.env` bocor ke riwayat Git. | Kunci versi via `package-lock.json`, `npm audit fix` tanpa `--force`, `npm audit signatures` (`559` paket terverifikasi), audit `git ls-files` & `git log` (0 kebocoran `.env`), serta `.github/dependabot.yml` mingguan. | Menghindari `--force` mencegah kerusakan *breaking* ke Prisma 8, sementara Dependabot menjaga pembaruan keamanan berkelanjutan. | `.github/dependabot.yml`, `package-lock.json`; [bukti/a03-sebelum.txt](bukti/a03-sebelum.txt) → [bukti/a03-sesudah.txt](bukti/a03-sesudah.txt) (`0 critical`), [bukti/audit-modul-12.txt](bukti/audit-modul-12.txt). |
+| **A04:2025** Cryptographic Failures | Kebocoran kronologi laporan di database, pemalsuan tanda terima/tindak lanjut, atau pencurian kata sandi/kunci privat. | Enkripsi hibrida **X25519 + HKDF-SHA256 + AES-256-GCM** (AAD `versi\|kid\|kodeLaporan`, overhead 60 B), tanda tangan **Ed25519**, registri siklus hidup kunci NIST SP 800-57 (`aktif`/`nonaktif`/`dicabut`), hash kata sandi `scrypt`, cookie `HttpOnly`/`SameSite=Lax`. | Kurva 25519 menghemat 85,44% overhead dibanding RSA-3072 OAEP, menjaga *zero-login anonymity* pelapor, dan memitigasi kompromi kunci tanpa merusak arsip sah lama. | `src/lib/crypto/{hibrida,tanda-tangan,manajemen-kunci,alur-laporan,password}.ts`, `src/lib/auth.ts`; `tests/crypto-tugas3.test.ts` (11/11), `npm run test:crypto` (13/13), `KEPUTUSAN.md`. |
+| **A05:2025** Injection | SQL Injection pada pencarian `GET /api/v1/laporan?q=` (`%' OR 1=1-- `), Stored XSS pada deskripsi `/pantau/[id]`, dan *mass assignment* pada body API. | Prisma ORM query builder berparameter (`cariLaporan`, `contains`, `take: 50`), validasi Zod `z.strictObject` (`skema.ts`), rendering teks standar React tanpa `dangerouslySetInnerHTML`. | Query builder Prisma memisahkan data dari sintaks SQL secara struktural, sementara `z.strictObject` menolak field tidak terduga (`pemilikId`) di batas API. | `src/lib/dal/laporan.ts`, `src/lib/skema.ts`, `src/app/pantau/[id]/page.tsx`; [bukti/a05-sql-sebelum.txt](bukti/a05-sql-sebelum.txt) → [bukti/a05-sql-sesudah.txt](bukti/a05-sql-sesudah.txt), [bukti/a05-xss-sebelum.txt](bukti/a05-xss-sebelum.txt) → [bukti/a05-xss-sesudah.txt](bukti/a05-xss-sesudah.txt), `git grep` 0 pola berbahaya. |
+| **A07:2025** Authentication Failures | *Brute force* login berulang pada `/api/auth/sign-in/email`, enumerasi email, dan eksistensi rute login tiruan sisa latihan. | `rateLimit` Better Auth (`5` percobaan / `60` detik pada `/sign-in/email`), pesan galat identik untuk email ada/tidak ada, dan penghapusan total kode auth tiruan `src/lib/sesi.ts` & `src/app/masuk/actions.ts`. | Batas 5 percobaan per menit efektif menahan tebakan sandi otomatis tanpa mengganggu pengguna sah, dan satu pustaka auth menghilangkan celah salah konfigurasi. | `src/lib/auth.ts`, `src/app/(auth)/actions.ts`; [bukti/a07-sebelum.txt](bukti/a07-sebelum.txt) → [bukti/a07-sesudah.txt](bukti/a07-sesudah.txt) (`5×401, 3×429`), [bukti/a07-sesudah-header.txt](bukti/a07-sesudah-header.txt) (`x-retry-after: 60`). |
+| **A09:2025** Security Logging & Alerting Failures | Upaya login gagal dan percobaan akses IDOR tidak tercatat atau justru membocorkan kata sandi/plaintext di log. | Modul `src/lib/log-keamanan.ts` (`catatKejadian` JSON satu baris, `samarkanEmail`) pada `hooks.after` Better Auth (`login_gagal`) serta `PATCH`/`DELETE` API & Server Actions `/pantau` (`akses_ditolak`) tanpa kata sandi, token, cookie, atau plaintext. | Format JSON satu baris tahan terhadap *log injection* (newline forging) dan penyamaran email menjaga prinsip minimalisasi PII. | `src/lib/log-keamanan.ts`; [bukti/a09-sesudah.txt](bukti/a09-sesudah.txt), `src/lib/log-keamanan.test.ts` (2/2). |
 
 ---
 
-## Audit Dependensi & Otomasi Pengujian (Modul 12)
+## 4. Laporan Pengujian Keamanan (Otomatis & Empiris)
 
-- **Bukti audit produksi (`npm audit --omit=dev --audit-level=high`):** Tersimpan di [bukti/audit-modul-12.txt](bukti/audit-modul-12.txt) (kode keluar `1`).
-- **Tindak lanjut temuan `high`/`critical`:**
-  - Kerentanan **critical** (`0`) sudah kosong sejak perbaikan Modul 11.
-  - Empat temuan `high` (`effect` $\rightarrow$ `@prisma/config` $\rightarrow$ `prisma`, dan `mysql2` $\rightarrow$ `prisma`) hanya memiliki perbaikan melalui `npm audit fix --force` yang memaksa kenaikan versi mayor *breaking* ke `prisma@8.0.1` (sementara stack proyek menggunakan Prisma 7.x). `prisma` hanya berjalan sebagai CLI pada `devDependencies`, dan `mysql2` tidak digunakan karena AnonPulse memakai PostgreSQL 18 (`@prisma/adapter-pg`).
-  - Satu temuan `moderate` pada `next@16.4.2` tidak dinaikkan paksa dengan `--force` dan dijadwalkan pembaruan minor teruji ke `16.5.x` pada milestone berikutnya.
-- **Pemantauan dependensi otomatis:** [`.github/dependabot.yml`](../.github/dependabot.yml) diaktifkan (`package-ecosystem: "npm"`, `directory: "/"`, jadwal `weekly`, batas `5` pull request).
-- **Verifikasi otomatis lintas lapisan:** Unit test (`38` uji), integration test DAL (`5` uji terhadap `produk_uji`), cakupan kode (`86.31%` lines / `76%` branches), dan E2E Playwright (`3` setup + `6` chromium termasuk skenario `401`/`403`/`404` & alur tambah laporan).
+Seluruh pengujian dijalankan terhadap basis data uji terisolasi (`produk_uji` via `.env.test`) menggunakan data sintetis (`@contoh.test`, `@uji.local`) tanpa menyentuh data pribadi nyata.
+
+| ID | Skenario Pengujian Keamanan | Hasil yang Diharapkan | Hasil Aktual | Sumber / Berkas Uji | Status |
+| :---: | :--- | :--- | :--- | :--- | :---: |
+| **SEC-01** | **Akses tanpa sesi (Tamu):** `GET /lapor`, `POST /api/v1/laporan`, `GET/PATCH/DELETE /api/v1/laporan/{id}`, `POST /tindak-lanjut`, `GET /api/v1/pengguna`, Server Actions `hapusLaporan`/`ubahLaporan`/`tambahTindakLanjut` | Redirect ke `/masuk` (halaman), `401 application/problem+json` (API, 0 baris baru di DB), pesan `"Silakan masuk terlebih dahulu."` (Actions) | Seluruh penolakan `401` + redirect `/masuk` + 0 perubahan DB terpenuhi persis | `tests/api/akses-laporan.test.ts`, `tests/api/laporan.test.ts`, `tests/api/laporan-id.test.ts`, `tests/api/tindak-lanjut-verifikasi.test.ts`, `tests/aksi/hapus-laporan.test.ts`, `e2e/akses.spec.ts` | **LULUS** |
+| **SEC-02** | **Peran salah (`PENGGUNA` ke fitur `ADMIN`):** `GET /api/v1/pengguna`, `POST /api/v1/laporan/{id}/tindak-lanjut`, Server Action `tambahTindakLanjut` | `403 Forbidden` (`application/problem+json`) tanpa membocorkan `@contoh.test`/`@uji.local`; Action mengembalikan `"Akses ditolak"` & 0 baris tersimpan | `403` bersih tanpa kebocoran email; `ADMIN` tetap `200`/`201` + Ed25519 | `tests/api/akses-laporan.test.ts`, `tests/api/tindak-lanjut-verifikasi.test.ts`, `tests/aksi/hapus-laporan.test.ts`, `e2e/akses.spec.ts` | **LULUS** |
+| **SEC-03** | **IDOR lintas pemilik (`PENGGUNA B` ke objek milik `A` / ID `9002`):** `GET`/`PATCH`/`DELETE /api/v1/laporan/{id}`, DAL `ambilLaporanMilik`/`hapusLaporanMilik`, Actions `hapusLaporan`/`ubahLaporan` | `404 Not Found` (`application/problem+json`) tanpa membocorkan judul laporan pemilik; DAL `null`/`false`; 0 baris berubah/terhapus; log JSON `akses_ditolak` tercatat | Seluruh percobaan IDOR ditolak `404` tanpa kebocoran judul; pemilik & `ADMIN` tetap berhasil | `tests/api/akses-laporan.test.ts` (15/15), `tests/api/laporan-idor.test.ts` (3/3), `tests/aksi/hapus-laporan.test.ts` (8/8), `tests/integrasi/dal-laporan.test.ts` (5/5), `e2e/akses.spec.ts` | **LULUS** |
+| **SEC-04** | **Injection, XSS & Mass Assignment:** `GET /api/v1/laporan?q=%' OR 1=1-- `, `POST` menyisipkan `pemilikId`, `git grep` pola XSS/SQL mentah di `src/` | `cariLaporan` mengembalikan `[]`, `POST` dengan `pemilikId` ditolak `422`, 0 temuan `dangerouslySetInnerHTML`/`queryRawUnsafe` di `src/` | `[]` di DB uji (`dal-laporan.test.ts`), `422` pada `laporan.test.ts` & `skema.test.ts`, `git grep` 0 temuan | `tests/integrasi/dal-laporan.test.ts`, `tests/api/laporan.test.ts`, `src/lib/skema.test.ts`, [bukti/a05-sql-sesudah.txt](bukti/a05-sql-sesudah.txt) | **LULUS** |
+| **SEC-05** | **Security Headers & Rate Limiting:** `scripts/cek-header.mjs` dan 8× login salah beruntun | Header CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` hadir; `X-Powered-By` hilang; percobaan 6–8 dibalas `429` | `cek-header.mjs` exit `0`; `a07-sesudah.txt` menunjukkan `5×401` lalu `3×429` (`x-retry-after: 60`) | [bukti/a02-sesudah.txt](bukti/a02-sesudah.txt), [bukti/a07-sesudah.txt](bukti/a07-sesudah.txt), [bukti/a07-sesudah-header.txt](bukti/a07-sesudah-header.txt) | **LULUS** |
+| **SEC-06** | **Kriptografi Kunci Publik & Kompromi Kunci:** tampering tag/ciphertext/AAD, `epk` nol, rotasi `kid`, kompromi `T_bocor` | Seluruh manipulasi ditolak gagal tertutup; tanda tangan pasca-`T_bocor` terdeteksi `MENCURIGAKAN_KOMPROMI` | **11/11** Vitest T3 + **13/13** `node:test` T1–T2 lulus (termasuk vektor RFC 8032 & RFC 7748) | `tests/crypto-tugas3.test.ts`, `tests/crypto.test.ts`, `tests/crypto-tugas2.test.ts` | **LULUS** |
+
+**Ringkasan & Analisis Hasil Pengujian Otomatis (`v0.3`):**
+- **Vitest (`npx vitest run`):** **16 berkas, 110 / 110 uji lulus** (`12.40s`, proyek `unit` 60 uji + proyek `integrasi` 50 uji pada `produk_uji`).
+- **Node Test Kriptografi T1–T2 (`npm run test:crypto`):** **2 berkas, 13 / 13 uji lulus**.
+- **Playwright E2E (`CI=1 npx playwright test`, build produksi port `3100`):** **3 berkas, 9 / 9 uji lulus** (`35.7s`, 3 setup + 6 chromium).
+- **Total Keseluruhan:** **132 / 132 uji otomatis lulus (100%)**. Seluruh penolakan akses (`401`, `403`, `404`) telah diverifikasi mengembalikan `application/problem+json` tanpa membocorkan judul laporan korban, alamat email pengguna lain, maupun pesan internal Prisma.
+
+---
+
+## 5. Keterbatasan Implementasi & Risiko Residual (Rencana Final Project `v1.0`)
+
+1. **Penyimpanan Rate Limiter Masih *In-Memory*:** Konfigurasi `rateLimit` Better Auth saat ini memakai penyimpanan memori proses sehingga penghitung akan tereset saat server dimulai ulang dan tidak terbagi lintas replika. *Rencana `v1.0`:* memindahkan *store* rate limit ke PostgreSQL atau Redis pada lingkungan produksi.
+2. **CSP Statis Masih Mengizinkan `'unsafe-inline'`:** Demi kompatibilitas dengan `cacheComponents: true` (prarender & hidrasi Next.js 16), `script-src` dan `style-src` masih memuat `'unsafe-inline'`. *Rencana `v1.0`:* mengevaluasi CSP berbasis *per-request nonce* pada rute sensitif dinamis.
+3. **Belum Ada TLS/HTTPS & Header `Strict-Transport-Security` (HSTS):** Pengujian saat ini berjalan di `http://localhost` sehingga HSTS belum diaktifkan. *Rencana `v1.0`:* memasang terminasi HTTPS/TLS lewat *reverse proxy* (Nginx/Caddy) dan mengaktifkan `Strict-Transport-Security: max-age=31536000; includeSubDomains` saat deployment.
+4. **Temuan Audit Dependensi Tertriase (`npm audit`):** Tersisa 4 temuan `high` pada sub-dependensi CLI `prisma` (`devDependencies`: `effect`, `mysql2` yang tidak dipakai karena AnonPulse memakai PostgreSQL) yang hanya bisa diperbaiki lewat kenaikan mayor *breaking* ke `prisma@8.0.1`, serta 1 temuan `moderate` pada `next@16.4.2`. *Rencana `v1.0`:* melakukan pembaruan minor teruji ke `next@16.5.x` dan memantau PR mingguan dari `.github/dependabot.yml`.
+5. **Keterbatasan Penyimpanan Kunci & *Forward Secrecy*:** Kunci privat X25519/Ed25519 masih disimpan pada host lokal (`.keys/` mode `0600` / `.env.local`), kunci X25519 penerima statis selama *cryptoperiod* 365 hari tidak memberikan *forward secrecy* atas ciphertext yang sudah disadap sebelumnya, dan verifikasi sidik jari kunci publik awal masih *out-of-band*. *Rencana `v1.0`:* integrasi KMS/Secrets Manager produksi dan publikasi sidik jari pada portal HTTPS resmi.
+6. **Observabilitas Log Keamanan Terbatas pada `stderr`:** `catatKejadian()` baru mencetak JSON terstruktur ke `console.warn` tanpa agregator terpusat atau notifikasi otomatis. *Rencana `v1.0`:* mengarahkan aliran log JSON ke agregator log dan menambahkan aturan peringatan (*alerting*) saat lonjakan `login_gagal` atau `akses_ditolak`.

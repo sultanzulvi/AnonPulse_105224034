@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}));
 
 import { ambilCuaca } from "@/lib/eksternal/cuaca";
 
@@ -24,8 +28,13 @@ describe("ambilCuaca dengan fetch tiruan", () => {
     );
   });
 
-  it("null bila layanan membalas 503", async () => {
+  it("null bila layanan membalas 503 (5xx)", async () => {
     balas(async () => new Response("sibuk", { status: 503 }));
+    expect(await ambilCuaca()).toBeNull();
+  });
+
+  it("null bila layanan membalas 429 (rate limit)", async () => {
+    balas(async () => new Response("terlalu banyak", { status: 429 }));
     expect(await ambilCuaca()).toBeNull();
   });
 
@@ -34,9 +43,16 @@ describe("ambilCuaca dengan fetch tiruan", () => {
     expect(await ambilCuaca()).toBeNull();
   });
 
-  it("null bila waktu tunggu habis", async () => {
+  it("null bila waktu tunggu habis (timeout)", async () => {
     balas(async () => {
       throw new DOMException("habis", "TimeoutError");
+    });
+    expect(await ambilCuaca()).toBeNull();
+  });
+
+  it("null bila terjadi gangguan jaringan / DNS", async () => {
+    balas(async () => {
+      throw new TypeError("fetch failed");
     });
     expect(await ambilCuaca()).toBeNull();
   });

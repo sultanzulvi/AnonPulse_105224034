@@ -1,32 +1,23 @@
 import { revalidateTag } from "next/cache";
-import { z } from "zod";
 import { Prisma } from "../../../../../../generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
 import { catatKejadian } from "@/lib/log-keamanan";
 import { cakupanLaporan } from "@/lib/otorisasi";
 import { hapusLaporanMilik } from "@/lib/layanan/laporan";
 import { prisma } from "@/lib/prisma";
-import { bacaId, problem, problemValidasi } from "@/lib/problem";
-import { daftarKategoriLaporan } from "@/lib/skema";
+import {
+  bacaId,
+  bacaJson,
+  problem,
+  problemInternal,
+  problemValidasi,
+} from "@/lib/problem";
+import { skemaPatchLaporan } from "@/lib/skema";
 import { kolomLaporanApi } from "../route";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
-
-const skemaIdPatch = z.coerce.number().int().positive();
-const skemaUbahLaporan = z
-  .strictObject({
-    judul: z.string().trim().min(3, "Judul minimal 3 karakter").max(100, "Judul maksimal 100 karakter").optional(),
-    kategori: z.enum(daftarKategoriLaporan).optional(),
-    deskripsi: z.string().trim().min(10, "Deskripsi minimal 10 karakter").max(1000, "Deskripsi maksimal 1000 karakter").optional(),
-    lokasiKejadian: z.string().trim().min(3, "Lokasi minimal 3 karakter").max(150).optional(),
-    tersedia: z.boolean().optional(),
-    lampiran: z.string().trim().nullable().optional(),
-  })
-  .refine((obj) => Object.keys(obj).length > 0, {
-    message: "Body PATCH tidak boleh kosong; sertakan minimal satu field yang ingin diubah.",
-  });
 
 // GET /api/v1/laporan/{id}
 export async function GET(_request: Request, { params }: RouteContext) {
@@ -41,18 +32,22 @@ export async function GET(_request: Request, { params }: RouteContext) {
   const cekId = bacaId(rawId);
   if (!cekId.ok) return cekId.response;
 
-  const laporan = await prisma.laporan.findFirst({
-    where: { id: cekId.id, ...cakupanLaporan(p) },
-    select: kolomLaporanApi,
-  });
-
-  if (!laporan) {
-    return problem(404, "Not Found", {
-      detail: "Laporan tidak ditemukan.",
+  try {
+    const laporan = await prisma.laporan.findFirst({
+      where: { id: cekId.id, ...cakupanLaporan(p) },
+      select: kolomLaporanApi,
     });
-  }
 
-  return Response.json({ data: laporan });
+    if (!laporan) {
+      return problem(404, "Not Found", {
+        detail: "Laporan tidak ditemukan.",
+      });
+    }
+
+    return Response.json({ data: laporan });
+  } catch {
+    return problemInternal();
+  }
 }
 
 // PATCH /api/v1/laporan/{id}
@@ -64,13 +59,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     });
   }
 
-  const id = skemaIdPatch.safeParse((await params).id);
-  const data = skemaUbahLaporan.safeParse(await request.json().catch(() => null));
-  if (!id.success) {
-    return problem(422, "Unprocessable Content", {
-      detail: "Data tidak valid.",
-    });
-  }
+  const { id: rawId } = await params;
+  const cekId = bacaId(rawId);
+  if (!cekId.ok) return cekId.response;
+
+  const body = await bacaJson(request);
+  if (!body.ok) return body.response;
+
+  const data = skemaPatchLaporan.safeParse(body.data);
   if (!data.success) {
     return problemValidasi(data.error, "Data tidak valid.");
   }
@@ -80,14 +76,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
   try {
     const { count } = await prisma.laporan.updateMany({
-      where: { id: id.data, ...cakupan },
+      where: { id: cekId.id, ...cakupan },
       data: data.data,
     });
 
     if (count === 0) {
       catatKejadian("akses_ditolak", {
         userId: p.id,
-        laporanId: id.data,
+        laporanId: cekId.id,
         rute: "PATCH /api/v1/laporan/[id]",
       });
       return problem(404, "Not Found", {
@@ -98,7 +94,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const diperbarui =
       typeof prisma.laporan.findFirst === "function"
         ? await prisma.laporan.findFirst({
-            where: { id: id.data, ...cakupan },
+            where: { id: cekId.id, ...cakupan },
             select: kolomLaporanApi,
           })
         : null;
@@ -106,7 +102,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     revalidateTag("laporan", "max");
 
     return Response.json({
-      data: diperbarui ?? { id: id.data, ...data.data },
+      data: diperbarui ?? { id: cekId.id, ...data.data },
     });
   } catch (e) {
     if (
@@ -118,7 +114,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         errors: { judul: ["Judul laporan sudah terdaftar."] },
       });
     }
-    throw e;
+    return problemInternal();
   }
 }
 
@@ -160,6 +156,6 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
         detail: "Laporan masih dirujuk oleh data tindak lanjut.",
       });
     }
-    throw e;
+    return problemInternal();
   }
 }
