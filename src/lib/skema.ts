@@ -31,6 +31,7 @@ export const skemaKueriLaporan = z.object({
   halaman: z.coerce.number().int().min(1, "Halaman minimal 1").default(1),
   batas: z.coerce.number().int().min(1, "Batas minimal 1").max(50, "Batas maksimal 50").default(10),
   kategori: z.enum(daftarKategoriLaporan).optional(),
+  q: z.string().trim().max(50, "Kata kunci maksimal 50 karakter").optional(),
 });
 
 /**

@@ -1,0 +1,6 @@
+{"waktu":"2026-12-27T05:11:40.986Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-27T05:11:41.263Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-27T05:11:41.495Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-27T05:11:41.735Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-27T05:11:41.974Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-27T05:11:44.338Z","jenis":"akses_ditolak","userId":"UdRP7ULWfpkpqZfzDVkhYLsNi8lh1e4M","laporanId":7,"rute":"PATCH /api/v1/laporan/[id]"}

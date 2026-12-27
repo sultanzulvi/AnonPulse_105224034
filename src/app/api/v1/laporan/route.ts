@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "../../../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { cariLaporan } from "@/lib/dal/laporan";
 import { bacaJson, problem, problemValidasi } from "@/lib/problem";
 import { skemaKueriLaporan, skemaPostLaporan } from "@/lib/skema";
 
@@ -30,7 +31,14 @@ export async function GET(request: Request) {
     });
   }
 
-  const { halaman, batas, kategori } = kueri.data;
+  const { halaman, batas, kategori, q } = kueri.data;
+
+  // Pencarian berbasis parameter q (Modul 11 A05)
+  if (q !== undefined && q.length > 0) {
+    const hasilCari = await cariLaporan(q);
+    return Response.json(hasilCari);
+  }
+
   const where = kategori ? { kategori } : {};
 
   const [data, total] = await prisma.$transaction([
