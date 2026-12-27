@@ -35,10 +35,12 @@ export async function hapusLaporan(id: number) {
   });
 
   if (!target) {
-    catatKejadian("akses_ditolak", {
-      userId: p.id,
-      laporanId: id,
-      rute: "action:pantau/hapusLaporan",
+    catatKejadian("authz.denied", {
+      account: p.id,
+      route: "action:pantau/hapusLaporan",
+      result: "denied",
+      reason: "idor_or_not_found",
+      targetId: id,
     });
     return;
   }
@@ -51,6 +53,16 @@ export async function hapusLaporan(id: number) {
       where: { id: target.id, ...cakupan },
     }),
   ]);
+
+  if (p.peran === "ADMIN") {
+    catatKejadian("admin.action", {
+      account: p.id,
+      route: "action:pantau/hapusLaporan",
+      result: "success",
+      reason: "laporan_deleted",
+      targetId: target.id,
+    });
+  }
 
   revalidatePath("/pantau");
   revalidatePath("/dasbor");
@@ -87,10 +99,12 @@ export async function ubahLaporan(
     });
 
     if (count === 0) {
-      catatKejadian("akses_ditolak", {
-        userId: p.id,
-        laporanId: id,
-        rute: "action:pantau/ubahLaporan",
+      catatKejadian("authz.denied", {
+        account: p.id,
+        route: "action:pantau/ubahLaporan",
+        result: "denied",
+        reason: "idor_or_not_found",
+        targetId: id,
       });
       return { pesan: "Laporan tidak ditemukan." };
     }

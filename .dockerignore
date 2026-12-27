@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+.keys
+.lab
+coverage
+playwright-report
+test-results
+playwright/.auth
+docs
+security
+prisma.config.ts
+prisma7.config.ts
+*.log

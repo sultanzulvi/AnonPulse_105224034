@@ -1,9 +1,40 @@
 # ============================================================
-# Docker Compose: Hardened Container Runtime Configuration
-# Sesuai Standar CIS Docker Benchmark & Panduan Pekan 6 KKS
+# Docker Compose: Network Segmentation, TLS Reverse Proxy,
+# Docker Secrets & Hardened Container Runtime — AnonPulse (sec-0.3)
+# Standar: CIS Docker Benchmark & Panduan Tugas 3 KKS Bagian A1 & A2
+# ============================================================
+# Prasyarat lokal (di luar repositori Git, izin 0600 pada POSIX):
+#   .secrets/db_password.txt
+#   .secrets/better_auth_secret.txt
+#   .secrets/app_master_key.txt
 # ============================================================
 
 services:
+  # Satu-satunya layanan yang menerbitkan port ke host (80 & 443)
+  proxy:
+    image: caddy:2.9-alpine
+    container_name: anonpulse-proxy
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - frontend
+
+  # Aplikasi Next.js: TANPA ports ke host, membaca secret dari /run/secrets/* & .env luar repo
   app:
     build:
       context: .
@@ -11,71 +42,159 @@ services:
     image: anonpulse-app:latest
     container_name: anonpulse-app
     restart: unless-stopped
-    
-    # Menjalankan container strictly sebagai pengguna non-root UID 1001
     user: "1001:1001"
-    
-    # Filesystem bersifat read-only untuk mencegah malware menanam file/skrip ke disk
     read_only: true
-    
-    # Direktori sementara di RAM (tmpfs) untuk operasi temporary Next.js
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64M
-    
-    # Buang seluruh Linux Capabilities bawaan (Principle of Least Privilege)
     cap_drop:
       - ALL
-    
-    # Cegah proses container eskalasi privilege melalui biner setuid/setgid
     security_opt:
       - no-new-privileges:true
-    
-    # Kredensial dan rahasia runtime disuntikkan via file .env tanpa di-bake ke image layer
     env_file:
       - .env
-    
-    ports:
-      - "3000:3000"
-    
+    secrets:
+      - db_password
+      - better_auth_secret
+      - app_master_key
+    environment:
+      BETTER_AUTH_URL: https://anonpulse.test
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-anonpulse}
+      DB_USER: app_runtime
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      BETTER_AUTH_SECRET_FILE: /run/secrets/better_auth_secret
+      APP_MASTER_KEY_FILE: /run/secrets/app_master_key
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy
-    
     networks:
-      - anonpulse-internal
+      - frontend
+      - backend
 
+  # Basis data PostgreSQL: TANPA ports ke host, memakai POSTGRES_PASSWORD_FILE (/run/secrets/db_password)
   db:
     image: postgres:17-alpine
     container_name: anonpulse-db
     restart: unless-stopped
-    
-    # Kredensial database di lingkungan Docker Compose
+    secrets:
+      - db_password
     environment:
-      POSTGRES_USER: praktikum
-      POSTGRES_PASSWORD: lokal-saja-123
-      POSTGRES_DB: anonpulse
-    
-    # CATATAN KEAMANAN:
-    # Port basis data sengaja TIDAK dipublikasikan ke host (tanpa "ports")!
-    # Database hanya dapat dijangkau dari dalam jaringan internal Docker Compose.
-    
+      POSTGRES_USER: ${POSTGRES_USER:-praktikum}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: ${POSTGRES_DB:-anonpulse}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U praktikum -d anonpulse"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-praktikum} -d ${POSTGRES_DB:-anonpulse}"]
       interval: 5s
       timeout: 5s
       retries: 5
-    
     networks:
-      - anonpulse-internal
+      - backend
+
+  # Agregasi Log Terpusat (Profil monitoring): Loki tanpa port keluar
+  loki:
+    profiles: ["monitoring"]
+    image: grafana/loki:3.3.2
+    container_name: anonpulse-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - loki_data:/loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - monitoring
+
+  # Kolektor log Alloy: membaca log container & berkas log host secara read-only (:ro)
+  alloy:
+    profiles: ["monitoring"]
+    image: grafana/alloy:v1.5.1
+    container_name: anonpulse-alloy
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/logs:/var/log/anonpulse:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+    networks:
+      - monitoring
+
+  # Dasbor & Alerting Grafana: hanya terikat pada loopback 127.0.0.1:3001 (bukan 0.0.0.0)
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:11.4.0
+    container_name: anonpulse-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    security_opt:
+      - no-new-privileges:true
+    secrets:
+      - grafana_admin_password
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_UNIFIED_ALERTING_ENABLED: "true"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+    networks:
+      - monitoring
+
+secrets:
+  db_password:
+    file: ./.secrets/db_password.txt
+  better_auth_secret:
+    file: ./.secrets/better_auth_secret.txt
+  app_master_key:
+    file: ./.secrets/app_master_key.txt
+  grafana_admin_password:
+    file: ./.secrets/grafana_admin_password.txt
 
 networks:
-  anonpulse-internal:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+  monitoring:
     driver: bridge
 
 volumes:
   pgdata:
     driver: local
-
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
+  loki_data:
+    driver: local
+  grafana_data:
+    driver: local

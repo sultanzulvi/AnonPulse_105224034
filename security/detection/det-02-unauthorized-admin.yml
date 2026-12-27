@@ -1,0 +1,54 @@
+title: DET-02 Percobaan Akses Tidak Sah dan IDOR Berulang ke Rute Admin/Dasbor
+id: 9b2c1a40-6f2a-4d8e-9b11-000000000002
+status: experimental
+description: |
+  Mendeteksi pengulangan penolakan otorisasi (HTTP 401/403 atau 404 anti-IDOR) pada rute
+  terproteksi seperti `/dasbor`, `/api/v1/pengguna`, maupun endpoint mutasi laporan
+  (`PATCH`/`DELETE /api/v1/laporan/[id]`) yang melebihi 3 kali per IP dalam 10 menit.
+references:
+  - https://attack.mitre.org/techniques/T1078/
+  - https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/
+  - security/risk-register.md#r-02-th-09
+  - security/risk-register.md#r-06-th-10
+author: Sultan Zulvi Risda (AnonPulse sec-0.3)
+date: 2026-12-27
+modified: 2026-12-27
+tags:
+  - attack.privilege_escalation
+  - attack.initial_access
+  - attack.t1078
+  - risk.r-02
+  - risk.r-06
+logsource:
+  category: application
+  product: anonpulse
+  service: nextjs-security-logger
+detection:
+  selection:
+    event: authz.denied
+    result: denied
+    route|re: '^(/dasbor|/api/v1/pengguna|.*laporan.*)'
+  timeframe: 10m
+  condition: selection | count() by ip > 3
+query_logql: |
+  sum by (ip, account) (
+    count_over_time(
+      {container=~"anonpulse-.*"}
+        | json
+        | event="authz.denied"
+        | route=~"/dasbor.*|/api/v1/pengguna.*|.*laporan.*" [10m]
+    )
+  ) > 3
+tuning:
+  threshold: 3
+  time_window: 10m
+  pending_period: 1m
+  rationale: |
+    Pengguna yang tersesat karena sesi kedaluwarsa biasanya hanya memicu 1–2 log `unauthenticated`
+    lalu diarahkan ke `/masuk`. Pengulangan > 3 kali dalam 10 menit mengindikasikan upaya
+    probing endpoint admin (`forbidden_role`) atau enumerasi IDOR (`idor_or_not_found`).
+falsepositives:
+  - Browser pengguna menyimpan bookmark lama atau melakukan prefetch beberapa tab setelah
+    sesi Better Auth kedaluwarsa (7 hari), memicu beberapa 401 `unauthenticated` berurutan.
+  - Uji integrasi/Playwright otomatis yang sengaja menguji penolakan 401/403/404.
+level: high

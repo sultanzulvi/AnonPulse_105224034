@@ -153,3 +153,32 @@ Dokumen ini mencatat transparansi penggunaan kecerdasan buatan (_generative AI_)
   - `npm run test:crypto` → **13 / 13 lulus** (Kriptografi T1 & T2 tidak mengalami regresi).
   - `CI=1 npx playwright test` (setelah `seed-uji.ts` pada `produk_uji`) → **9 / 9 lulus** (3 setup + 5 kontrol akses + 1 alur tambah laporan).
   - `npx tsc --noEmit` (exit `0`), `npm run lint` (0 error), dan `git grep` pola berbahaya (`dangerouslySetInnerHTML`/`queryRawUnsafe`/`DEMO_EMAIL`) di `src/` kosong.
+
+***
+
+## Tugas 3 Keamanan Komputasi dan Siber (Keamanan Jaringan, Data, Logging, & Respons Insiden — `sec-0.3`)
+
+- **Alat AI:** Antigravity (Google DeepMind)
+- **Tujuan Penggunaan:**
+  - Menerapkan segmentasi jaringan Docker Compose (`frontend`, `backend: internal: true`, `monitoring`), reverse proxy TLS 1.2/1.3 + HSTS (`Caddyfile`), aturan firewall `ufw`, serta verifikasi pemindaian port & TLS nyata.
+  - Menyusun klasifikasi data berbasis UU PDP (UU 27/2022), pemisahan hak akses PostgreSQL (`app_owner` vs `app_runtime`), pengelolaan Docker Compose `secrets:` (`/run/secrets/*`), pemindaian Gitleaks seluruh riwayat Git, serta skrip backup terenkripsi 3-2-1 dan uji pemulihan nyata.
+  - Mengonsolidasikan `security/risk-register.md` sebagai *single source of truth* dengan perbandingan skor & risiko tersisa `sec-0.2` vs `sec-0.3`.
+  - Meningkatkan `src/lib/log-keamanan.ts` menjadi *structured JSON UTC logger* dengan penyaringan ketat rahasia/PII, mengintegrasikan stack `Alloy -> Loki -> Grafana`, menyusun 3 aturan deteksi ala Sigma + skrip simulasi terkendali, serta mendokumentasikan BCP, 3 *playbook* NIST SP 800-61r3, dan *tabletop exercise*.
+- **Ringkasan Perintah (Prompt):**
+  1. *Audit Awal:* Membaca `compose.yaml`, `Dockerfile`, `src/lib/log-keamanan.ts`, `security/risk-register.md`, `risk-register.md`, serta mengecek alat lokal (`docker`, `openssl`, `nmap`, `gitleaks`, `age`).
+  2. *Bagian A1:* Memperbarui `compose.yaml` + `Dockerfile` + `.dockerignore`, membuat `Caddyfile` dan `security/firewall-rules.md`, serta merekam `scan-before.txt`, `scan-after.txt`, dan `tls-check.txt`.
+  3. *Bagian A2:* Membuat `security/data-classification.md`, `scripts/db-least-privilege.sql`, Docker Compose `secrets:`, `security/secrets.md`, `security/gitleaks.json`, `scripts/backup-anonpulse.sh`, `scripts/restore-test.sh`, dan `security/backup-restore.md`.
+  4. *Bagian A3:* Mengonsolidasikan `risk-register.md` → `security/risk-register.md` dengan analisis sebelum–sesudah dan risiko tersisa (`R-01`–`R-06`).
+  5. *Bagian B1 & B2:* Memperbarui `src/lib/log-keamanan.ts` (+ `src/lib/log-format.ts`), menambah profil `monitoring` di `compose.yaml` + `monitoring/config.alloy` + provisioning Grafana, membuat `security/detection/det-01..03.yml` & `simulate-attacks.mjs`, serta menyusun `security/alerts-analysis.md`.
+  6. *Bagian B3 & B4:* Menyusun `security/bcp.md`, `security/playbooks/pb-01..03.md` (termasuk notifikasi 3×24 jam Pasal 46 UU PDP), `security/tabletop-report.md`, serta memperbarui `README.md` & `AI_LOG.md`.
+- **Bagian yang Diperiksa & Direvisi Secara Mandiri:**
+  - Memperbaiki kegagalan build container awal (dependensi `prisma@8` vs `better-auth`, prerender Next.js saat build image memakai `SKIP_DB_PRERENDER=1`, dan koneksi `app_runtime` ke `db:5432` via `/run/secrets/db_password`).
+  - Memeriksa 5 temuan Gitleaks pada `security/gitleaks.json` satu per satu terhadap riwayat commit dan mengonfirmasi seluruhnya *false positive* / token uji sintetis (0 kebocoran nyata).
+  - Menambahkan penangkapan respons `429 Too Many Requests` di `src/app/api/auth/[...all]/route.ts` agar percobaan *brute-force* yang diblokir *rate limiter* Better Auth tetap tercatat sebagai `auth.login_failed`.
+  - Menambahkan penanda eksplisit `[PERLU ISI DARI UI/SIMULASI LIVE]` di `security/alerts-analysis.md` untuk tangkapan layar status `Firing` Grafana tanpa mengarang hasil UI.
+- **Cara Memeriksa Kebenaran secara Mandiri:**
+  - Pemindaian port & jaringan: `security/scan-before.txt` vs `security/scan-after.txt` (`Test-NetConnection 127.0.0.1:3000 -> False`, `anonpulse_backend: Internal=true`, `db` tanpa egress internet) dan `security/tls-check.txt` (TLS 1.3 OK, TLS 1.1/1.0 ditolak `tlsv1 alert protocol version`, HSTS aktif).
+  - DB *least privilege* nyata: `app_runtime` `SELECT` berhasil (`2` baris), sedangkan `DROP TABLE` dan `CREATE TABLE` ditolak mesin PostgreSQL.
+  - *Secret scanning*: `zricethezav/gitleaks:latest` memindai 29 commit (`security/gitleaks.json`, 0 *true positive*).
+  - Uji pemulihan nyata: `bash scripts/restore-test.sh` pada container `uji-restore` selesai **`8 detik`**, `RESTORE_EXIT=0`, jumlah baris cocok 100% (`Laporan: 2`, `TindakLanjut: 1`, `user: 2`).
+  - Logger, simulasi & Compose: `npx vitest run src/lib/log-keamanan.test.ts` (**4/4 lulus**), `docker compose --profile monitoring config --quiet` (exit `0`), `node security/detection/simulate-attacks.mjs` + kueri Loki (`acct_773d7c7821cf` benign = `3`, `acct_e6dd265ced4a` = `23`, `authz.denied` = `10`, `UFW BLOCK` = `72`).

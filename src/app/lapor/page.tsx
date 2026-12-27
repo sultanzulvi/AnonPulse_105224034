@@ -23,7 +23,7 @@ export default function HalamanLapor() {
 }
 
 async function KontenLapor() {
-  await sesiWajib(); // tanpa sesi valid: alihkan ke /masuk
+  await sesiWajib("/lapor"); // tanpa sesi valid: alihkan ke /masuk
   return (
     <>
       <Suspense

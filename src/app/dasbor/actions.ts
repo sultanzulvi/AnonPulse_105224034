@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "../../../generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
+import { catatKejadian } from "@/lib/log-keamanan";
 import { boleh } from "@/lib/otorisasi";
 import { daftarKategoriLaporan } from "@/lib/skema";
 import { buatLaporanMilik, hapusLaporanMilik } from "@/lib/layanan/laporan";
@@ -40,14 +41,31 @@ export async function hapusLaporan(
   fd: FormData,
 ): Promise<StatusAksi> {
   const p = await ambilSesi(); // 1. sesi
-  if (!p) return { pesan: "Silakan masuk terlebih dahulu." };
+  if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      route: "action:dasbor/hapusLaporan",
+      result: "denied",
+      reason: "unauthenticated",
+    });
+    return { pesan: "Silakan masuk terlebih dahulu." };
+  }
 
   const id = IdLaporan.safeParse(fd.get("id")); // 2. validasi
   if (!id.success) return { pesan: "ID laporan tidak valid." };
 
   try {
     const terhapus = await hapusLaporanMilik(p, id.data); // 3. kepemilikan di kueri
-    if (!terhapus) return { pesan: "Laporan tidak ditemukan." };
+    if (!terhapus) {
+      catatKejadian("authz.denied", {
+        account: p.id,
+        route: "action:dasbor/hapusLaporan",
+        result: "denied",
+        reason: "idor_or_not_found",
+        targetId: id.data,
+      });
+      return { pesan: "Laporan tidak ditemukan." };
+    }
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -58,6 +76,16 @@ export async function hapusLaporan(
       };
     }
     throw e;
+  }
+
+  if (p.peran === "ADMIN") {
+    catatKejadian("admin.action", {
+      account: p.id,
+      route: "action:dasbor/hapusLaporan",
+      result: "success",
+      reason: "laporan_deleted",
+      targetId: id.data,
+    });
   }
 
   revalidatePath("/dasbor");
@@ -71,9 +99,25 @@ export async function buatLaporan(
   fd: FormData,
 ): Promise<StatusAksi> {
   const p = await ambilSesi(); // 1. sesi
-  if (!p) return { pesan: "Silakan masuk terlebih dahulu." };
+  if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      route: "action:dasbor/buatLaporan",
+      result: "denied",
+      reason: "unauthenticated",
+    });
+    return { pesan: "Silakan masuk terlebih dahulu." };
+  }
 
-  if (!boleh(p, "laporan:buat")) return { pesan: "Akses ditolak." }; // 2. izin
+  if (!boleh(p, "laporan:buat")) {
+    catatKejadian("authz.denied", {
+      account: p.id,
+      route: "action:dasbor/buatLaporan",
+      result: "denied",
+      reason: "forbidden_role",
+    });
+    return { pesan: "Akses ditolak." }; // 2. izin
+  }
 
   const mentah = Object.fromEntries(fd);
   if (mentah.tanggalKejadian === "") delete mentah.tanggalKejadian;

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { ambilIpDariHeaders, catatKejadian } from "@/lib/log-keamanan";
 import type { Pengguna } from "@/lib/otorisasi";
 
 export const ambilSesi = cache(async (): Promise<Pengguna | null> => {
@@ -15,9 +16,19 @@ export const ambilSesi = cache(async (): Promise<Pengguna | null> => {
   };
 });
 
-// Untuk halaman: tanpa sesi langsung dialihkan ke /masuk
-export async function sesiWajib(): Promise<Pengguna> {
+// Untuk halaman: tanpa sesi dicatat sebagai authz.denied lalu dialihkan ke /masuk
+export async function sesiWajib(rute = "/dasbor"): Promise<Pengguna> {
   const p = await ambilSesi();
-  if (!p) redirect("/masuk");
+  if (!p) {
+    const ip = ambilIpDariHeaders(await headers());
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      ip,
+      route: rute,
+      result: "denied",
+      reason: "unauthenticated",
+    });
+    redirect("/masuk");
+  }
   return p;
 }

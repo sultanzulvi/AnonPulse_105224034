@@ -5,6 +5,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAPIError } from "better-auth/api";
 import { auth } from "@/lib/auth";
+import {
+  ambilIpDariHeaders,
+  anonimkanAkun,
+  catatKejadian,
+} from "@/lib/log-keamanan";
 
 export type StatusAuth = { pesan?: string };
 
@@ -39,11 +44,22 @@ export async function masuk(
   _s: StatusAuth,
   fd: FormData,
 ): Promise<StatusAuth> {
+  const hdrs = await headers();
+  const ip = ambilIpDariHeaders(hdrs);
   const h = SkemaMasuk.safeParse(Object.fromEntries(fd));
-  if (!h.success) return { pesan: "Email atau kata sandi salah." };
+  if (!h.success) {
+    catatKejadian("auth.login_failed", {
+      account: anonimkanAkun(String(fd.get("email") ?? "")),
+      ip,
+      route: "/masuk",
+      result: "failure",
+      reason: "invalid_input",
+    });
+    return { pesan: "Email atau kata sandi salah." };
+  }
 
   try {
-    await auth.api.signInEmail({ body: h.data });
+    await auth.api.signInEmail({ body: h.data, headers: hdrs });
   } catch (e) {
     if (isAPIError(e)) {
       return { pesan: "Email atau kata sandi salah." };

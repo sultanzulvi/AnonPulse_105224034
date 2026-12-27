@@ -1,0 +1,22 @@
+# ============================================================
+# Caddyfile: Reverse Proxy TLS 1.2/1.3 & HSTS untuk AnonPulse
+# Milestone: sec-0.3 (Tugas 3 KKS Bagian A1)
+# ============================================================
+
+# HTTP (80) otomatis dialihkan ke HTTPS (443) oleh Caddy 2
+anonpulse.test {
+	# Sertifikat internal untuk lingkungan lab (tanpa ekspos domain publik)
+	# Caddy 2 menonaktifkan TLS 1.0 & TLS 1.1 secara bawaan; dipertegas hanya TLS 1.2 & 1.3
+	tls internal {
+		protocols tls1.2 tls1.3
+	}
+
+	# Header keamanan transport (HSTS 2 tahun + includeSubDomains)
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+
+	# Teruskan trafik internal ke container aplikasi Next.js (tanpa port host 3000)
+	reverse_proxy app:3000
+}

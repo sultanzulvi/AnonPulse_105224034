@@ -1,0 +1,66 @@
+﻿# Bukti Pemindaian Port & Uji Isolasi Jaringan SESUDAH Segmentasi + Reverse Proxy TLS
+# Tanggal : 2026-12-27 15:55:52 +07:00
+# Versi   : sec-0.3
+# Perintah:
+#   1) docker compose ps
+#   2) docker network inspect anonpulse_backend --format "{{.Name}}: Internal={{.Internal}}, Driver={{.Driver}}"
+#   3) docker port anonpulse-app && docker port anonpulse-db
+#   4) docker run --rm instrumentisto/nmap -Pn -p 22,80,443,3000,5432 host.docker.internal
+#   5) Test-NetConnection -ComputerName 127.0.0.1 -Port 3000
+#   6) docker run --rm --network anonpulse_frontend instrumentisto/nmap -Pn -p 5432 db
+#   7) docker exec anonpulse-db sh -c "wget -qO- --timeout=2 http://1.1.1.1 2>&1; echo EXIT=\True"
+
+=== 1. Status Container & Port Publikasi (Hanya proxy 80 & 443) ===
+NAME              IMAGE                  COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+anonpulse-app     anonpulse-app:latest   "docker-entrypoint.s…"   app       44 seconds ago   Up 37 seconds (healthy)   3000/tcp
+anonpulse-db      postgres:17-alpine     "docker-entrypoint.s…"   db        44 seconds ago   Up 43 seconds (healthy)   5432/tcp
+anonpulse-proxy   caddy:2.9-alpine       "caddy run --config …"   proxy     43 seconds ago   Up 30 seconds             0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+
+=== 2. Verifikasi Jaringan Backend Internal ===
+anonpulse_backend: Internal=true, Driver=bridge
+
+=== 3. Port Host Container app & db (Wajib Kosong) ===
+anonpulse-app ports: (tidak ada port host yang dipublikasikan)
+anonpulse-db  ports: (tidak ada port host yang dipublikasikan)
+
+=== 4. Nmap Scan Host Setelah Stack Caddy Aktif ===
+(Catatan: port 5432 di host Windows berasal dari service PostgreSQL lokal dev host, BUKAN container anonpulse-db yang tidak memiliki mapping port)
+Starting Nmap 7.98 ( https://nmap.org ) at 2026-12-27 08:55 +0000
+Nmap scan report for host.docker.internal (192.168.65.254)
+Host is up (0.0036s latency).
+
+PORT     STATE  SERVICE
+22/tcp   closed ssh
+80/tcp   open   http
+443/tcp  open   https
+3000/tcp closed ppp
+5432/tcp open   postgresql
+
+Nmap done: 1 IP address (1 host up) scanned in 1.13 seconds
+
+=== 5. UJI NEGATIF 1 — Koneksi Langsung Host ke Port 3000 (Next.js app) ===
+
+
+ComputerName     : 127.0.0.1
+RemotePort       : 3000
+TcpTestSucceeded : False
+
+
+
+
+=== 6. UJI NEGATIF 2 — Akses ke Container db (5432) dari Jaringan Frontend (Harus Gagal/Tak Terjangkau) ===
+Starting Nmap 7.98 ( https://nmap.org ) at 2026-12-27 08:56 +0000
+Nmap done: 0 IP addresses (0 hosts up) scanned in 9.07 seconds
+docker : Failed to resolve "db".
+At line:8 char:15
++ ... egDbFront = docker run --rm --network anonpulse_frontend instrumentis ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Failed to resolve "db".:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+WARNING: No targets were specified, so 0 hosts scanned.
+
+=== 7. UJI NEGATIF 3 — Jalur Keluar (Egress) Container db ke Internet (internal: true) ===
+wget: can't connect to remote host (1.1.1.1): Network unreachable
+EXIT=False
+

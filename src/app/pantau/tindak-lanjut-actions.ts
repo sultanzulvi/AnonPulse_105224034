@@ -28,10 +28,12 @@ export async function tambahTindakLanjut(
 
   // 2. hanya ADMIN (Tim Investigasi) yang boleh mencatat tindak lanjut resmi
   if (!boleh(p, "laporan:kelola-semua")) {
-    catatKejadian("akses_ditolak", {
-      userId: p.id,
-      laporanId,
-      rute: "action:tambahTindakLanjut",
+    catatKejadian("authz.denied", {
+      account: p.id,
+      route: "action:pantau/tambahTindakLanjut",
+      result: "denied",
+      reason: "forbidden_role",
+      targetId: laporanId,
     });
     return {
       pesan: "Akses ditolak. Hanya Tim Investigasi (ADMIN) yang dapat menambah tindak lanjut.",
@@ -89,6 +91,15 @@ export async function tambahTindakLanjut(
     return { pesan: "Terjadi kesalahan saat menyimpan catatan tindak lanjut." };
   }
 
+  catatKejadian("admin.action", {
+    account: p.id,
+    route: "action:pantau/tambahTindakLanjut",
+    result: "success",
+    reason: "tindak_lanjut_created",
+    targetId: induk.id,
+    kid: bertandaTangan.kidSig,
+  });
+
   revalidatePath(`/pantau/${laporanId}`);
   updateTag("laporan");
   return { pesan: "Catatan tindak lanjut tersimpan dan ditandatangani (Ed25519)." };
@@ -100,16 +111,25 @@ export async function hapusTindakLanjut(id: number, laporanId: number) {
 
   // 2. hanya ADMIN yang boleh menghapus catatan tindak lanjut
   if (!boleh(p, "laporan:kelola-semua")) {
-    catatKejadian("akses_ditolak", {
-      userId: p.id,
-      laporanId,
-      rute: "action:hapusTindakLanjut",
+    catatKejadian("authz.denied", {
+      account: p.id,
+      route: "action:pantau/hapusTindakLanjut",
+      result: "denied",
+      reason: "forbidden_role",
+      targetId: laporanId,
     });
     return;
   }
 
   await prisma.tindakLanjut.deleteMany({
     where: { id, laporanId },
+  });
+  catatKejadian("admin.action", {
+    account: p.id,
+    route: "action:pantau/hapusTindakLanjut",
+    result: "success",
+    reason: "tindak_lanjut_deleted",
+    targetId: laporanId,
   });
   revalidatePath(`/pantau/${laporanId}`);
   updateTag("laporan");

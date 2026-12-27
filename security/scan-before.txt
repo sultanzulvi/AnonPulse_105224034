@@ -1,0 +1,22 @@
+﻿# Bukti Pemindaian Port SEBELUM Segmentasi Jaringan & Reverse Proxy TLS
+# Tanggal : 2026-12-27 15:54:07 +07:00
+# Versi   : sec-0.3
+# Target  : host.docker.internal (sebelum stack Caddy proxy 80/443 & isolasi port compose.yaml)
+# Perintah: docker run --rm instrumentisto/nmap -Pn -p 22,80,443,3000,5432 host.docker.internal
+# Catatan : Sebelum migrasi ke compose.yaml sec-0.3, port 80/443 belum melayani TLS,
+#           sedangkan PostgreSQL lokal (5432) masih mendengarkan antarmuka host (0.0.0.0:5432)
+#           dan compose.yaml lama (sec-0.2) mempublikasikan app pada port 3000:3000.
+
+Starting Nmap 7.98 ( https://nmap.org ) at 2026-12-27 08:54 +0000
+Nmap scan report for host.docker.internal (192.168.65.254)
+Host is up (0.0060s latency).
+
+PORT     STATE  SERVICE
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp closed ppp
+5432/tcp open   postgresql
+
+Nmap done: 1 IP address (1 host up) scanned in 1.12 seconds
+

@@ -1,0 +1,51 @@
+title: DET-03 Pemindaian Port Layanan Internal (UFW BLOCK)
+id: 9b2c1a40-6f2a-4d8e-9b11-000000000003
+status: experimental
+description: |
+  Mendeteksi aktivitas pemindaian port (port scanning / network service discovery) terhadap
+  host atau layanan internal (seperti port 22, 3000, 5432, 8000-8443) berdasarkan catatan
+  `UFW BLOCK` yang melebihi 20 percobaan port dalam jendela 5 menit dari satu IP sumber (`SRC`).
+references:
+  - https://attack.mitre.org/techniques/T1046/
+  - security/firewall-rules.md
+  - security/risk-register.md#r-01-th-08
+  - security/risk-register.md#r-03-th-05
+author: Sultan Zulvi Risda (AnonPulse sec-0.3)
+date: 2026-12-27
+modified: 2026-12-27
+tags:
+  - attack.discovery
+  - attack.t1046
+  - risk.r-01
+  - risk.r-03
+  - risk.r-06
+logsource:
+  category: firewall
+  product: linux
+  service: ufw
+detection:
+  selection:
+    raw|contains: 'UFW BLOCK'
+  timeframe: 5m
+  condition: selection | count() by src > 20
+query_logql: |
+  sum by (src) (
+    count_over_time(
+      {job="anonpulse-host-logs"}
+        |= "UFW BLOCK"
+        | pattern `<_> SRC=<src> <_> DPT=<dpt> <_>` [5m]
+    )
+  ) > 20
+tuning:
+  threshold: 20
+  time_window: 5m
+  pending_period: 1m
+  rationale: |
+    Koneksi salah sasaran sesekali (1–5 paket nyasar) wajar di jaringan terbuka, tetapi
+    > 20 blokir firewall dalam 5 menit dari satu IP sumber menunjukkan pemindaian port aktif
+    (mis. Nmap atau pemindai otomatis mencari port 3000/5432).
+falsepositives:
+  - Pemindaian keamanan terjadwal oleh tim internal (seperti pemeriksaan `scan-after.txt`
+    milik operator) atau pemindai kerentanan resmi kampus yang belum di-whitelist.
+  - Aplikasi P2P atau klien salah konfigurasi yang berulang mengirim paket ke port non-standar.
+level: medium

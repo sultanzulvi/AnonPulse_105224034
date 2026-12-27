@@ -14,7 +14,7 @@ WORKDIR /app
 
 # Salin hanya berkas deklarasi dependensi untuk memaksimalkan layer caching
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN npm ci --ignore-scripts --legacy-peer-deps
 
 # ------------------------------------------------------------
 # Stage 2: Source Builder
@@ -25,13 +25,15 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Generate Prisma Client terlebih dahulu
+# generated/prisma sudah tersedia untuk @prisma/client@7.10.1 dari repository
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
-RUN npx prisma generate
 
-# Build artefak standalone
-RUN npm run build
+# Build artefak standalone (nilai placeholder build-only tidak disimpan ke layer runner)
+RUN SKIP_DB_PRERENDER=1 \
+    BETTER_AUTH_SECRET=build_only_placeholder_not_used_at_runtime_0000 \
+    BETTER_AUTH_URL=http://localhost:3000 \
+    npm run build
 
 # ------------------------------------------------------------
 # Stage 3: Hardened Production Runner (Minimal Attack Surface)

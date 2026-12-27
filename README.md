@@ -247,6 +247,46 @@ Dokumentasi keamanan lengkap (autentikasi, matriks RBAC, 7 kategori OWASP Top 10
 
 ---
 
+## Keamanan Komputasi dan Siber — Tugas 3 (`sec-0.3`)
+
+Milestone `sec-0.3` melengkapi lapisan keamanan jaringan, basis data, *secrets*, pemantauan terpusat, dan kesiapsiagaan respons insiden pada AnonPulse:
+
+### 1. Inventaris Artefak Keamanan (`security/`, `monitoring/`, `scripts/`)
+
+- **Keamanan Jaringan & TLS (Bagian A1):**
+  - [`compose.yaml`](compose.yaml) & [`Caddyfile`](Caddyfile): Segmentasi 3 jaringan (`frontend`, `backend` `internal: true`, `monitoring`), hanya `proxy` (`caddy:2.9-alpine`) yang menerbitkan port `80`/`443` dengan TLS 1.2/1.3 & HSTS; `app` dan `db` tanpa `ports:` ke host.
+  - [`security/firewall-rules.md`](security/firewall-rules.md), [`security/scan-before.txt`](security/scan-before.txt), [`security/scan-after.txt`](security/scan-after.txt), [`security/tls-check.txt`](security/tls-check.txt).
+- **Perlindungan Data, Secrets & Backup 3-2-1 (Bagian A2 & A3):**
+  - [`security/data-classification.md`](security/data-classification.md) & [`scripts/db-least-privilege.sql`](scripts/db-least-privilege.sql): Klasifikasi 4 kelas + kepatuhan UU PDP (UU 27/2022) & pemisahan role PostgreSQL (`app_owner` vs `app_runtime`).
+  - [`security/secrets.md`](security/secrets.md) & [`security/gitleaks.json`](security/gitleaks.json): Docker Compose `secrets:` (`/run/secrets/*`), rotasi secrets, dan hasil pemindaian Gitleaks 29 commit (0 kebocoran asli).
+  - [`scripts/backup-anonpulse.sh`](scripts/backup-anonpulse.sh), [`scripts/restore-test.sh`](scripts/restore-test.sh), [`security/backup-restore.md`](security/backup-restore.md): Backup terenkripsi & bukti uji pemulihan nyata (`8 detik`, target RTO $\le 15$ menit).
+  - [`security/risk-register.md`](security/risk-register.md) (Single Source of Truth `R-01`–`R-06`, analisis sebelum–sesudah & risiko tersisa; [`risk-register.md`](risk-register.md) root menunjuk ke berkas ini).
+- **Security Logging, Deteksi & Respons Insiden (Bagian B1–B4):**
+  - [`src/lib/log-format.ts`](src/lib/log-format.ts), [`src/lib/log-keamanan.ts`](src/lib/log-keamanan.ts), [`src/lib/log-keamanan.test.ts`](src/lib/log-keamanan.test.ts): Structured JSON UTC logger + *redaction* password/token/cookie/PII.
+  - [`monitoring/config.alloy`](monitoring/config.alloy) & [`monitoring/grafana/provisioning/`](monitoring/grafana/provisioning/alerting/anonpulse-rules.yaml): Stack `loki` (tanpa port luar) + `alloy` (`:ro`) + `grafana` (`127.0.0.1:3001:3000`).
+  - [`security/detection/`](security/detection/det-01-password-guessing.yml) (`det-01`, `det-02`, `det-03`, `simulate-attacks.mjs`) & [`security/alerts-analysis.md`](security/alerts-analysis.md).
+  - [`security/bcp.md`](security/bcp.md), [`security/playbooks/`](security/playbooks/pb-01-password-guessing.md) (`pb-01`, `pb-02`, `pb-03` termasuk notifikasi 3×24 jam Pasal 46 UU PDP), dan [`security/tabletop-report.md`](security/tabletop-report.md).
+
+### 2. Perintah Menjalankan Ulang Stack, Simulasi, & Audit (`sec-0.3`)
+
+```bash
+# 1. Validasi unit test logger & konfigurasi Compose + profil monitoring
+npx vitest run src/lib/log-keamanan.test.ts
+docker compose --profile monitoring config --quiet
+
+# 2. Jalankan stack aplikasi + reverse proxy TLS + logging terpusat
+docker compose --profile monitoring up -d --build
+
+# 3. Jalankan simulasi serangan terkendali ke lab lokal (DET-01, DET-02, DET-03 + Benign)
+node security/detection/simulate-attacks.mjs
+
+# 4. Uji backup terenkripsi & uji restore otomatis pada container terisolasi
+bash scripts/backup-anonpulse.sh
+bash scripts/restore-test.sh
+```
+
+---
+
 ## Modul Kriptografi Dasar (Tugas 1)
 
 Modul ini mengimplementasikan fondasi kriptografi modern untuk menjamin kerahasiaan (_confidentiality_), integritas (_integrity_), dan penyamaran identitas (_pseudonymity_) pada alur pelaporan insiden kampus AnonPulse.

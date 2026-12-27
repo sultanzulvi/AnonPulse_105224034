@@ -33,7 +33,7 @@ export default function HalamanDasbor() {
 }
 
 async function DaftarMilik() {
-  const p = await sesiWajib(); // tanpa sesi: alihkan ke /masuk
+  const p = await sesiWajib("/dasbor"); // tanpa sesi: alihkan ke /masuk
   const daftar = await daftarLaporanMilik(p); // ADMIN melihat semua laporan
 
   return (

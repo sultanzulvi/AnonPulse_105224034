@@ -28,7 +28,7 @@ async function KontenEditLaporan({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const p = await sesiWajib(); // wajib sesi valid di server
+  const p = await sesiWajib("/pantau/[id]/edit"); // wajib sesi valid di server
   const { id: rawId } = await params;
   const id = Number(rawId);
 

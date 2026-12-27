@@ -1,15 +1,28 @@
 import "server-only";
 
-type Jenis = "akses_ditolak" | "login_gagal";
-type Nilai = string | number;
+import {
+  ambilIpDariHeaders,
+  anonimkanAkun,
+  bentukEntriLogKeamanan,
+  samarkanEmail,
+  type EntriLogKeamanan,
+  type JenisLogKeamanan,
+  type MasukanLogKeamanan,
+} from "./log-format";
 
-// Jangan pernah mengirim kata sandi, token, atau cookie ke fungsi ini
-export function catatKejadian(jenis: Jenis, data: Record<string, Nilai>) {
-  console.warn(
-    JSON.stringify({ waktu: new Date().toISOString(), jenis, ...data }),
-  );
+export { ambilIpDariHeaders, anonimkanAkun, samarkanEmail };
+export type { EntriLogKeamanan, JenisLogKeamanan, MasukanLogKeamanan };
+
+/**
+ * Mencatat event keamanan dalam format JSON satu baris ke stdout (UTC ISO 8601).
+ * Seluruh field sensitif (kata sandi, cookie, token, secret, plaintext laporan, email lengkap)
+ * otomatis disaring agar tidak pernah bocor ke log.
+ */
+export function catatKejadian(
+  jenis: JenisLogKeamanan,
+  data: MasukanLogKeamanan = {}
+): EntriLogKeamanan {
+  const entri = bentukEntriLogKeamanan(jenis, data);
+  console.log(JSON.stringify(entri));
+  return entri;
 }
-
-// ani@contoh.test menjadi a***@contoh.test
-export const samarkanEmail = (email: string) =>
-  email.replace(/^(.).*@/, "$1***@");

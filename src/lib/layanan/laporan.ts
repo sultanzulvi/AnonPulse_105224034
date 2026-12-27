@@ -12,6 +12,12 @@ export async function daftarLaporanPublik() {
   cacheLife("hours");
   cacheTag("laporan");
 
+  // Saat image Docker dibangun (stage builder tanpa koneksi DB), hindari ECONNREFUSED;
+  // pada runtime produksi container, SKIP_DB_PRERENDER tidak pernah disetel.
+  if (process.env.SKIP_DB_PRERENDER === "1") {
+    return { laporan: [], diambilPada: new Date().toISOString() };
+  }
+
   const laporan = await prisma.laporan.findMany({
     select: {
       id: true,

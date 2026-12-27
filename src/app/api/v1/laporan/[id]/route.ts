@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { Prisma } from "../../../../../../generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
-import { catatKejadian } from "@/lib/log-keamanan";
+import { ambilIpDariHeaders, catatKejadian } from "@/lib/log-keamanan";
 import { cakupanLaporan } from "@/lib/otorisasi";
 import { hapusLaporanMilik } from "@/lib/layanan/laporan";
 import { prisma } from "@/lib/prisma";
@@ -20,9 +20,17 @@ type RouteContext = {
 };
 
 // GET /api/v1/laporan/{id}
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
+  const ip = ambilIpDariHeaders(request.headers);
   const p = await ambilSesi();
   if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      ip,
+      route: "GET /api/v1/laporan/[id]",
+      result: "denied",
+      reason: "unauthenticated",
+    });
     return problem(401, "Unauthorized", {
       detail: "Silakan masuk terlebih dahulu.",
     });
@@ -39,6 +47,14 @@ export async function GET(_request: Request, { params }: RouteContext) {
     });
 
     if (!laporan) {
+      catatKejadian("authz.denied", {
+        account: p.id,
+        ip,
+        route: "GET /api/v1/laporan/[id]",
+        result: "denied",
+        reason: "idor_or_not_found",
+        targetId: cekId.id,
+      });
       return problem(404, "Not Found", {
         detail: "Laporan tidak ditemukan.",
       });
@@ -52,8 +68,16 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 // PATCH /api/v1/laporan/{id}
 export async function PATCH(request: Request, { params }: RouteContext) {
+  const ip = ambilIpDariHeaders(request.headers);
   const p = await ambilSesi();
   if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      ip,
+      route: "PATCH /api/v1/laporan/[id]",
+      result: "denied",
+      reason: "unauthenticated",
+    });
     return problem(401, "Unauthorized", {
       detail: "Silakan masuk terlebih dahulu.",
     });
@@ -81,10 +105,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     });
 
     if (count === 0) {
-      catatKejadian("akses_ditolak", {
-        userId: p.id,
-        laporanId: cekId.id,
-        rute: "PATCH /api/v1/laporan/[id]",
+      catatKejadian("authz.denied", {
+        account: p.id,
+        ip,
+        route: "PATCH /api/v1/laporan/[id]",
+        result: "denied",
+        reason: "idor_or_not_found",
+        targetId: cekId.id,
       });
       return problem(404, "Not Found", {
         detail: "Laporan tidak ditemukan.",
@@ -98,6 +125,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
             select: kolomLaporanApi,
           })
         : null;
+
+    if (p.peran === "ADMIN") {
+      catatKejadian("admin.action", {
+        account: p.id,
+        ip,
+        route: "PATCH /api/v1/laporan/[id]",
+        result: "success",
+        reason: "laporan_updated",
+        targetId: cekId.id,
+      });
+    }
 
     revalidateTag("laporan", "max");
 
@@ -119,9 +157,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 }
 
 // DELETE /api/v1/laporan/{id}
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
+  const ip = ambilIpDariHeaders(request.headers);
   const p = await ambilSesi();
   if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      ip,
+      route: "DELETE /api/v1/laporan/[id]",
+      result: "denied",
+      reason: "unauthenticated",
+    });
     return problem(401, "Unauthorized", {
       detail: "Silakan masuk terlebih dahulu.",
     });
@@ -134,14 +180,28 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     const terhapus = await hapusLaporanMilik(p, cekId.id);
     if (!terhapus) {
-      catatKejadian("akses_ditolak", {
-        userId: p.id,
-        laporanId: cekId.id,
-        rute: "DELETE /api/v1/laporan/[id]",
+      catatKejadian("authz.denied", {
+        account: p.id,
+        ip,
+        route: "DELETE /api/v1/laporan/[id]",
+        result: "denied",
+        reason: "idor_or_not_found",
+        targetId: cekId.id,
       });
       // tidak ada atau milik orang lain: jawaban sama agar ID tidak terkonfirmasi
       return problem(404, "Not Found", {
         detail: "Laporan tidak ditemukan.",
+      });
+    }
+
+    if (p.peran === "ADMIN") {
+      catatKejadian("admin.action", {
+        account: p.id,
+        ip,
+        route: "DELETE /api/v1/laporan/[id]",
+        result: "success",
+        reason: "laporan_deleted",
+        targetId: cekId.id,
       });
     }
 

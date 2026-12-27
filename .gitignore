@@ -56,3 +56,6 @@ playwright-report/
 playwright/.auth/
 keys/*.key
 .keys/
+.secrets/
+.backups/
+monitoring/logs/*.log

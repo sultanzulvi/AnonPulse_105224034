@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { Prisma } from "../../../../../../../generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
+import { ambilIpDariHeaders, catatKejadian } from "@/lib/log-keamanan";
 import { boleh } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
 import {
@@ -67,13 +68,28 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 // POST /api/v1/laporan/{id}/tindak-lanjut (khusus ADMIN / Tim Investigasi, bertanda tangan Ed25519)
 export async function POST(request: Request, { params }: RouteContext) {
+  const ip = ambilIpDariHeaders(request.headers);
   const p = await ambilSesi();
   if (!p) {
+    catatKejadian("authz.denied", {
+      account: "anonymous",
+      ip,
+      route: "POST /api/v1/laporan/[id]/tindak-lanjut",
+      result: "denied",
+      reason: "unauthenticated",
+    });
     return problem(401, "Unauthorized", {
       detail: "Silakan masuk terlebih dahulu.",
     });
   }
   if (!boleh(p, "laporan:kelola-semua")) {
+    catatKejadian("authz.denied", {
+      account: p.id,
+      ip,
+      route: "POST /api/v1/laporan/[id]/tindak-lanjut",
+      result: "denied",
+      reason: "forbidden_role",
+    });
     return problem(403, "Forbidden", {
       detail: "Hanya Tim Investigasi (ADMIN) yang dapat mencatat tindak lanjut.",
     });
@@ -124,6 +140,16 @@ export async function POST(request: Request, { params }: RouteContext) {
         ditandatanganiPada: new Date(bertandaTangan.payload.waktuDiterimaServer),
       },
       select: kolomTindakLanjutApi,
+    });
+
+    catatKejadian("admin.action", {
+      account: p.id,
+      ip,
+      route: "POST /api/v1/laporan/[id]/tindak-lanjut",
+      result: "success",
+      reason: "tindak_lanjut_created",
+      targetId: induk.id,
+      kid: bertandaTangan.kidSig,
     });
 
     revalidateTag("laporan", "max");

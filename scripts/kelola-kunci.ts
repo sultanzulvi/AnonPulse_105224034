@@ -31,6 +31,7 @@ import {
   type TujuanKunci,
   validasiInvarianRegistri,
 } from "../src/lib/crypto/manajemen-kunci";
+import { bentukEntriLogKeamanan } from "../src/lib/log-format";
 
 const DIR_KUNCI = path.resolve(process.cwd(), ".keys");
 const PATH_REGISTRI = path.join(DIR_KUNCI, "registri-publik.json");
@@ -161,6 +162,18 @@ function jalankanRotasi(tujuanRaw: string | undefined): void {
   console.log(`Rotasi rutin selesai untuk tujuan "${tujuan}". Kunci aktif sebelumnya diubah ke NONAKTIF.`);
   cetakRingkasanEntri(entri);
   console.log(`    berkasPrivat    : ${pathPrivat} (mode 0600, diabaikan git)`);
+  console.log(
+    JSON.stringify(
+      bentukEntriLogKeamanan("admin.action", {
+        account: "cli-admin",
+        ip: "127.0.0.1",
+        route: "cli:kelola-kunci/rotasi",
+        result: "success",
+        reason: "key_rotated",
+        kid: entri.kid,
+      })
+    )
+  );
 }
 
 function jalankanCabut(
@@ -187,6 +200,18 @@ function jalankanCabut(
 
   console.log(`Kunci "${entriDicabut.kid}" resmi DICABUT karena insiden kompromi:`);
   cetakRingkasanEntri(entriDicabut);
+  console.log(
+    JSON.stringify(
+      bentukEntriLogKeamanan("admin.action", {
+        account: "cli-admin",
+        ip: "127.0.0.1",
+        route: "cli:kelola-kunci/cabut",
+        result: "success",
+        reason: "key_revoked",
+        kid: entriDicabut.kid,
+      })
+    )
+  );
 }
 
 function jalankanSimulasi(): void {

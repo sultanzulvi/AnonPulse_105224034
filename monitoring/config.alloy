@@ -1,0 +1,86 @@
+// ============================================================
+// Grafana Alloy — Pengumpulan Log Terpusat AnonPulse (sec-0.3)
+// Membaca log container Docker & berkas log host secara read-only (:ro)
+// lalu mengirim ke Loki di jaringan internal `monitoring`.
+// ============================================================
+
+discovery.docker "anonpulse_containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "anonpulse_docker" {
+  targets = discovery.docker.anonpulse_containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(anonpulse-.*)"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "anonpulse_docker" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.anonpulse_docker.output
+  forward_to = [loki.process.parse_anonpulse.receiver]
+}
+
+local.file_match "host_security_logs" {
+  path_targets = [{
+    __path__ = "/var/log/anonpulse/*.log",
+    job      = "anonpulse-host-logs",
+    service  = "firewall",
+  }]
+}
+
+loki.source.file "host_security_logs" {
+  targets    = local.file_match.host_security_logs.targets
+  forward_to = [loki.process.parse_anonpulse.receiver]
+}
+
+loki.process "parse_anonpulse" {
+  // Ekstrak field JSON standar log-keamanan.ts (baris non-JSON dilewati aman)
+  stage.json {
+    expressions = {
+      time    = "time",
+      level   = "level",
+      event   = "event",
+      account = "account",
+      ip      = "ip",
+      route   = "route",
+      result  = "result",
+      reason  = "reason",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level  = "",
+      event  = "",
+      result = "",
+    }
+  }
+
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

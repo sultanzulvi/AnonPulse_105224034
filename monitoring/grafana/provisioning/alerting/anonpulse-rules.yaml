@@ -1,0 +1,139 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: AnonPulse Security Detection Rules
+    folder: Security
+    interval: 1m
+    rules:
+      - uid: det-01-password-guessing
+        title: "DET-01: Password Guessing Login Aplikasi"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki-anonpulse
+            model:
+              expr: 'sum by (ip) (count_over_time({container=~"anonpulse-.*"} | json | event="auth.login_failed" [5m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params: [10]
+                    type: gt
+                  operator:
+                    type: and
+                  type: query
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: "Percobaan tebak kata sandi berulang (>10 gagal/5m) dari satu IP"
+          risk_id: "R-04"
+        labels:
+          severity: high
+          mitre_attack: "T1110.001"
+          rule_id: "det-01"
+
+      - uid: det-02-unauthorized-admin
+        title: "DET-02: Akses Tidak Sah & Percobaan IDOR Rute Dasbor/Admin"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: loki-anonpulse
+            model:
+              expr: 'sum by (ip, account) (count_over_time({container=~"anonpulse-.*"} | json | event="authz.denied" | route=~"/dasbor.*|/api/v1/pengguna.*|.*laporan.*" [10m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params: [3]
+                    type: gt
+                  operator:
+                    type: and
+                  type: query
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: "Penolakan otorisasi berulang (>3 kali/10m) pada rute admin/IDOR"
+          risk_id: "R-02, R-06"
+        labels:
+          severity: high
+          mitre_attack: "T1078"
+          rule_id: "det-02"
+
+      - uid: det-03-port-scanning
+        title: "DET-03: Pemindaian Port Layanan Internal (UFW BLOCK)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki-anonpulse
+            model:
+              expr: 'sum by (src) (count_over_time({job="anonpulse-host-logs"} |= "UFW BLOCK" | pattern `<_> SRC=<src> <_> DPT=<dpt> <_>` [5m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params: [20]
+                    type: gt
+                  operator:
+                    type: and
+                  type: query
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: "Aktivitas pemindaian port (>20 blokir/5m) dari satu sumber IP"
+          risk_id: "R-01, R-03, R-06"
+        labels:
+          severity: medium
+          mitre_attack: "T1046"
+          rule_id: "det-03"
