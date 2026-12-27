@@ -53,7 +53,10 @@ export default async function DetailLaporan({
         <p className="mt-1 text-xs text-zinc-500">
           Waktu Lapor: {new Date(laporan.dibuatPada).toLocaleString("id-ID")}
         </p>
-        <p className="mt-4 text-sm text-zinc-300 leading-relaxed">{laporan.deskripsi}</p>
+        {/* AMAN: React meng-escape teks; baris baru diatur oleh CSS */}
+        <p className="mt-4 whitespace-pre-line text-sm text-zinc-300 leading-relaxed">
+          {laporan.deskripsi}
+        </p>
         <div className="mt-4 pt-3 border-t border-zinc-800/60">
           <Link
             href={`/pantau/${laporan.id}/edit`}
