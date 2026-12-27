@@ -5,8 +5,21 @@ info:
   summary: API Pelaporan Insiden Kampus Anonim & Terenkripsi
   description: >-
     Spesifikasi OpenAPI 3.1.0 untuk layanan RESTful API AnonPulse (/api/v1)
-    yang mengelola entitas Laporan dan TindakLanjut menggunakan standar
-    Problem Details (RFC 9457).
+    yang mengelola entitas Laporan, TindakLanjut, Pengguna (RBAC), Verifikasi
+    Kriptografi Kunci Publik (X25519 + Ed25519), serta konsumsi layanan
+    eksternal Open-Meteo menggunakan standar Problem Details (RFC 9457).
+
+    Kontrak Antarmuka Modul Kriptografi Internal (v0.3):
+    - Pembuatan laporan (POST /laporan) membungkus narasi sensitif secara
+      internal melalui modul src/lib/crypto/alur-laporan.ts (X25519 efemeral +
+      HKDF-SHA256 + AES-256-GCM) dan menerbitkan Bukti Terima bertanda tangan
+      Ed25519 tanpa mengekspor kunci privat maupun plaintext sensitif ke log.
+    - Pencatatan tindak lanjut (POST /laporan/{id}/tindak-lanjut) menandatangani
+      payload kanonis dengan kunci privat Ed25519 aktif dan jam server.
+    - Endpoint publik GET /laporan/{id}/verifikasi memungkinkan pelapor anonim
+      atau auditor memverifikasi status tanda tangan (SAH, SAH_ARSIP,
+      SAH_SEBELUM_KOMPROMI, MENCURIGAKAN_KOMPROMI, TIDAK_SAH) beserta sidik jari
+      SHA-256 kunci publik tanpa login.
   contact:
     name: Sultan Zulvi Risda
     url: https://github.com/sultanzulvi/AnonPulse_105224034
@@ -24,17 +37,25 @@ tags:
   - name: Laporan
     description: Operasi koleksi dan detail entitas laporan insiden kampus.
   - name: TindakLanjut
-    description: Operasi pembacaan riwayat tindak lanjut yang berelasi dengan laporan.
+    description: Operasi pembacaan dan pencatatan riwayat tindak lanjut oleh Tim Investigasi.
+  - name: Verifikasi
+    description: Audit publik (zero-login) atas tanda tangan Ed25519 dan sidik jari kunci publik.
+  - name: Pengguna
+    description: Operasi manajemen pengguna khusus peran ADMIN (RBAC).
   - name: Cuaca
-    description: Operasi konsumsi data suhu terkini di sekitar kampus dari Open-Meteo.
+    description: Konsumsi data suhu terkini di sekitar kampus dari layanan eksternal Open-Meteo.
 
 paths:
   /laporan:
     get:
       tags:
         - Laporan
-      summary: Ambil daftar laporan dengan paginasi dan filter kategori
-      description: Mengambil daftar laporan secara terpaginasi beserta metadata total baris.
+      summary: Ambil daftar laporan dengan paginasi, filter kategori, urutan, atau pencarian
+      description: >-
+        Mengambil daftar laporan secara terpaginasi beserta metadata total baris.
+        Apabila parameter kueri `q` diberikan, endpoint menjalankan pencarian aman
+        berparameter (maksimal 50 karakter) dan mengembalikan array ringkasan laporan
+        yang berstatus tersedia.
       operationId: daftarLaporan
       parameters:
         - name: halaman
@@ -60,43 +81,73 @@ paths:
           description: Filter berdasarkan kategori laporan.
           schema:
             $ref: "#/components/schemas/KategoriLaporan"
+        - name: q
+          in: query
+          required: false
+          description: Kata kunci pencarian judul laporan (maksimal 50 karakter).
+          schema:
+            type: string
+            maxLength: 50
+        - name: urutan
+          in: query
+          required: false
+          description: Urutan daftar laporan yang diizinkan server.
+          schema:
+            type: string
+            enum:
+              - id_asc
+              - id_desc
+              - terbaru
+              - terlama
+            default: id_asc
       responses:
         "200":
-          description: Daftar laporan berhasil diambil.
+          description: Daftar laporan atau hasil pencarian berhasil diambil.
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Laporan"
-                  meta:
-                    type: object
+                oneOf:
+                  - type: object
                     required:
-                      - halaman
-                      - batas
-                      - total
+                      - data
+                      - meta
                     properties:
-                      halaman:
-                        type: integer
-                      batas:
-                        type: integer
-                      total:
-                        type: integer
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Laporan"
+                      meta:
+                        type: object
+                        required:
+                          - halaman
+                          - batas
+                          - total
+                        properties:
+                          halaman:
+                            type: integer
+                          batas:
+                            type: integer
+                          total:
+                            type: integer
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/RingkasanCariLaporan"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags:
         - Laporan
       summary: Buat laporan insiden baru
-      description: Membuat entitas laporan baru dengan validasi Zod dan menerbitkan token unik.
+      description: >-
+        Membuat entitas laporan baru dengan validasi Zod strictObject, menetapkan
+        pemilikId dari sesi server, membungkus kronologi dengan enkripsi hibrida
+        X25519+AES-256-GCM, dan menerbitkan Bukti Terima Ed25519.
       operationId: buatLaporan
+      security:
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -124,10 +175,16 @@ paths:
                     $ref: "#/components/schemas/Laporan"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /laporan/{id}:
     parameters:
@@ -136,9 +193,14 @@ paths:
     get:
       tags:
         - Laporan
-      summary: Ambil detail satu laporan berdasarkan ID
-      description: Mengambil representasi detail satu laporan berdasarkan ID bulat positif.
+      summary: Ambil detail satu laporan berdasarkan ID (terproteksi kepemilikan)
+      description: >-
+        Mengambil representasi detail satu laporan berdasarkan ID bulat positif
+        dalam cakupan kepemilikan pengguna (ADMIN dapat mengakses semua laporan;
+        PENGGUNA lain menerima 404 anti-enumeration).
       operationId: ambilLaporan
+      security:
+        - SessionCookie: []
       responses:
         "200":
           description: Detail laporan ditemukan.
@@ -153,15 +215,23 @@ paths:
                     $ref: "#/components/schemas/Laporan"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     patch:
       tags:
         - Laporan
-      summary: Ubah sebagian data laporan
-      description: Memperbarui satu atau lebih field pada laporan secara parsial.
+      summary: Ubah sebagian data laporan (terproteksi kepemilikan & anti-IDOR)
+      description: >-
+        Memperbarui satu atau lebih field laporan secara parsial memakai
+        z.strictObject dan cakupan kepemilikan pada klausa updateMany.
       operationId: ubahLaporan
+      security:
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -182,30 +252,41 @@ paths:
                     $ref: "#/components/schemas/Laporan"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     delete:
       tags:
         - Laporan
-      summary: Hapus satu laporan tanpa riwayat tindak lanjut
+      summary: Hapus satu laporan dalam cakupan kepemilikan
       description: >-
-        Menghapus laporan bila belum memiliki riwayat tindak lanjut. Bila laporan masih
-        memiliki catatan tindak lanjut aktif (ON DELETE RESTRICT), server menolak dengan 409 Conflict.
+        Menghapus laporan bila berada dalam cakupan pengguna dan belum memiliki
+        riwayat tindak lanjut. Bila masih memiliki catatan tindak lanjut aktif
+        (ON DELETE RESTRICT), server menolak dengan 409 Conflict.
       operationId: hapusLaporan
+      security:
+        - SessionCookie: []
       responses:
         "204":
           description: Laporan berhasil dihapus (tanpa body respons).
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /laporan/{id}/tindak-lanjut:
     parameters:
@@ -214,8 +295,10 @@ paths:
     get:
       tags:
         - TindakLanjut
-      summary: Ambil daftar tindak lanjut milik satu laporan
-      description: Mengambil seluruh riwayat catatan tindak lanjut yang berelasi dengan laporan tertentu.
+      summary: Ambil daftar tindak lanjut milik satu laporan (publik baca-saja)
+      description: >-
+        Mengambil seluruh riwayat catatan tindak lanjut yang berelasi dengan
+        laporan tertentu untuk pemantauan progres anonim.
       operationId: daftarTindakLanjutLaporan
       responses:
         "200":
@@ -246,14 +329,157 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    post:
+      tags:
+        - TindakLanjut
+      summary: Tambah catatan tindak lanjut bertanda tangan Ed25519 (khusus ADMIN)
+      description: >-
+        Mencatat progres penanganan laporan oleh Tim Investigasi (peran ADMIN),
+        memvalidasi masukan dengan Zod strictObject, dan menandatangani catatan
+        kanonis dengan kunci privat Ed25519 aktif + jam server.
+      operationId: buatTindakLanjutLaporan
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuatTindakLanjut"
+      responses:
+        "201":
+          description: Catatan tindak lanjut berhasil dibuat dan ditandatangani.
+          headers:
+            Location:
+              description: URI relatif koleksi tindak lanjut laporan terkait.
+              schema:
+                type: string
+                examples:
+                  - /api/v1/laporan/6/tindak-lanjut
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/TindakLanjut"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /laporan/{id}/verifikasi:
+    parameters:
+      - $ref: "#/components/parameters/IdLaporan"
+
+    get:
+      tags:
+        - Verifikasi
+      summary: Verifikasi publik tanda tangan Ed25519 dan sidik jari kunci (zero-login)
+      description: >-
+        Memverifikasi Bukti Terima laporan dan catatan Tindak Lanjut terhadap
+        registri kunci publik berversi (kid) berdasarkan jam penerimaan server.
+        Tidak pernah mengembalikan plaintext kronologi ataupun kunci privat.
+      operationId: verifikasiLaporan
+      responses:
+        "200":
+          description: Hasil verifikasi kriptografi berhasil dihitung.
+          headers:
+            Cache-Control:
+              description: Memastikan hasil verifikasi status kunci selalu segar.
+              schema:
+                type: string
+                examples:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/HasilVerifikasiLaporan"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /pengguna:
+    get:
+      tags:
+        - Pengguna
+      summary: Ambil daftar pengguna terdaftar (khusus ADMIN)
+      description: >-
+        Mengembalikan DTO minimal daftar pengguna (id, name, email, role).
+        Wajib memiliki sesi aktif dengan izin pengguna:lihat (peran ADMIN).
+      operationId: daftarPengguna
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Daftar pengguna berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PenggunaDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /cuaca:
     get:
       tags:
         - Cuaca
-      summary: Suhu terkini di sekitar kampus
-      description: Mengambil suhu terkini di sekitar kampus dari layanan eksternal Open-Meteo tanpa cache.
+      summary: Suhu terkini di sekitar kampus (integrasi Open-Meteo)
+      description: >-
+        Mengambil suhu terkini di sekitar kampus dari layanan eksternal
+        Open-Meteo tanpa cache dengan batas waktu 3 detik dan validasi Zod.
       operationId: ambilCuaca
+      parameters:
+        - name: lat
+          in: query
+          required: false
+          description: Koordinat lintang opsional (-90 sampai 90, bawaan -6.23).
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lon
+          in: query
+          required: false
+          description: Koordinat bujur opsional (-180 sampai 180, bawaan 106.78).
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
       responses:
         "200":
           description: Data suhu tersedia.
@@ -278,14 +504,19 @@ paths:
                   waktu:
                     type: string
                     examples: ["2026-10-16T15:30"]
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "503":
-          description: Layanan cuaca tidak dapat dihubungi.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
+          $ref: "#/components/responses/ServiceUnavailable"
 
 components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Cookie sesi HttpOnly yang diterbitkan oleh Better Auth saat login.
+
   parameters:
     IdLaporan:
       name: id
@@ -306,6 +537,15 @@ components:
         - fasilitas
         - lainnya
 
+    StatusVerifikasiKebijakan:
+      type: string
+      enum:
+        - SAH
+        - SAH_ARSIP
+        - SAH_SEBELUM_KOMPROMI
+        - MENCURIGAKAN_KOMPROMI
+        - TIDAK_SAH
+
     Laporan:
       type: object
       required:
@@ -325,7 +565,7 @@ components:
           examples: [1]
         token:
           type: string
-          examples: ["TKN-PLH-001"]
+          examples: ["ANON-4F9A-12BC"]
         judul:
           type: string
           examples: ["Dugaan Pelecehan Verbal di Koridor Gedung A"]
@@ -347,6 +587,16 @@ components:
           type:
             - string
             - "null"
+        keyIdEnkripsi:
+          type:
+            - string
+            - "null"
+          examples: ["enc-2026-01"]
+        keyIdTandaTangan:
+          type:
+            - string
+            - "null"
+          examples: ["sig-2026-01"]
         dibuatPada:
           type: string
           format: date-time
@@ -354,8 +604,26 @@ components:
           type: string
           format: date-time
 
+    RingkasanCariLaporan:
+      type: object
+      required:
+        - id
+        - judul
+        - kategori
+        - tersedia
+      properties:
+        id:
+          type: integer
+        judul:
+          type: string
+        kategori:
+          $ref: "#/components/schemas/KategoriLaporan"
+        tersedia:
+          type: boolean
+
     BuatLaporan:
       type: object
+      additionalProperties: false
       required:
         - judul
         - deskripsi
@@ -364,7 +632,7 @@ components:
           type: string
           minLength: 5
           maxLength: 100
-          examples: ["Laporan Uji REST API Modul 8"]
+          examples: ["Laporan Uji REST API Milestone 3"]
         kategori:
           $ref: "#/components/schemas/KategoriLaporan"
         deskripsi:
@@ -390,6 +658,7 @@ components:
 
     UbahLaporan:
       type: object
+      additionalProperties: false
       minProperties: 1
       properties:
         judul:
@@ -440,9 +709,137 @@ components:
         catatan:
           type: string
           examples: ["Laporan telah diverifikasi dan masuk tahap investigasi awal."]
+        keyIdTandaTangan:
+          type:
+            - string
+            - "null"
+          examples: ["sig-2026-01"]
+        ditandatanganiPada:
+          type:
+            - string
+            - "null"
+          format: date-time
         dibuatPada:
           type: string
           format: date-time
+
+    BuatTindakLanjut:
+      type: object
+      additionalProperties: false
+      required:
+        - petugas
+        - tahap
+        - catatan
+      properties:
+        petugas:
+          type: string
+          minLength: 2
+          maxLength: 60
+          examples: ["Satgas PPKP Unit 1"]
+        tahap:
+          type: integer
+          minimum: 1
+          maximum: 5
+          examples: [2]
+        catatan:
+          type: string
+          minLength: 5
+          maxLength: 500
+          examples: ["Laporan telah diverifikasi dan masuk tahap pengumpulan keterangan."]
+
+    HasilVerifikasiKebijakan:
+      type: object
+      required:
+        - status
+        - diterima
+        - kid
+        - pesan
+      properties:
+        status:
+          $ref: "#/components/schemas/StatusVerifikasiKebijakan"
+        diterima:
+          type: boolean
+        kid:
+          type: string
+        sidikJari:
+          type: string
+        pesan:
+          type: string
+
+    HasilVerifikasiLaporan:
+      type: object
+      required:
+        - laporanId
+        - kodeLaporan
+        - hashLaporan
+        - enkripsi
+        - audit
+      properties:
+        laporanId:
+          type: integer
+        kodeLaporan:
+          type: string
+        hashLaporan:
+          type:
+            - string
+            - "null"
+        enkripsi:
+          type:
+            - object
+            - "null"
+          properties:
+            kid:
+              type: string
+            statusKunci:
+              type: string
+            sidikJari:
+              type:
+                - string
+                - "null"
+        audit:
+          type: object
+          required:
+            - buktiTerima
+            - tindakLanjut
+            - semuaDiterima
+          properties:
+            buktiTerima:
+              oneOf:
+                - $ref: "#/components/schemas/HasilVerifikasiKebijakan"
+                - type: "null"
+            tindakLanjut:
+              type: array
+              items:
+                $ref: "#/components/schemas/HasilVerifikasiKebijakan"
+            semuaDiterima:
+              type: boolean
+
+    PenggunaDto:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+          examples: ["usr-sintetis-01"]
+        name:
+          type: string
+          examples: ["Admin Satgas"]
+        email:
+          type: string
+          format: email
+          examples: ["admin@contoh.test"]
+        role:
+          type:
+            - string
+            - "null"
+          enum:
+            - PENGGUNA
+            - ADMIN
+            - null
 
     ProblemDetails:
       type: object
@@ -477,15 +874,29 @@ components:
           schema:
             $ref: "#/components/schemas/ProblemDetails"
 
+    Unauthorized:
+      description: Pengguna belum terautentikasi atau cookie sesi tidak sah.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    Forbidden:
+      description: Pengguna terautentikasi tetapi peran tidak memiliki izin yang disyaratkan.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
     NotFound:
-      description: Resource laporan yang diminta tidak ditemukan.
+      description: Resource tidak ditemukan atau berada di luar cakupan kepemilikan pengguna.
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetails"
 
     Conflict:
-      description: Konflik constraint basis data (judul duplikat P2002 atau masih memiliki relasi tindak lanjut).
+      description: Konflik constraint basis data (duplikasi unik P2002 atau relasi aktif P2003).
       content:
         application/problem+json:
           schema:
@@ -493,6 +904,20 @@ components:
 
     UnprocessableContent:
       description: Sintaks JSON valid tetapi isi field melanggar aturan validasi skema Zod.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    InternalServerError:
+      description: Kesalahan internal server tanpa membocorkan stack trace atau pesan basis data.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    ServiceUnavailable:
+      description: Layanan eksternal sementara tidak dapat dihubungi.
       content:
         application/problem+json:
           schema:

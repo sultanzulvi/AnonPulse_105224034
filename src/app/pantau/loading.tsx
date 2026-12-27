@@ -1,7 +1,7 @@
 export default function MemuatPantau() {
   return (
     <main className="space-y-6" aria-busy="true">
-      <p className="sr-only">Memuat katalog…</p>
+      <p className="sr-only">Memuat daftar pantau laporan…</p>
       <div className="space-y-2">
         <div className="h-8 w-56 animate-pulse rounded bg-zinc-800" />
         <div className="h-4 w-80 animate-pulse rounded bg-zinc-900" />

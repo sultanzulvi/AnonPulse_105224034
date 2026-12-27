@@ -1,6 +1,6 @@
 import { ambilSesi } from "@/lib/dal";
 import { boleh } from "@/lib/otorisasi";
-import { problem } from "@/lib/problem";
+import { problem, problemInternal } from "@/lib/problem";
 import { prisma } from "@/lib/prisma";
 
 // GET /api/v1/pengguna (khusus ADMIN)
@@ -18,10 +18,14 @@ export async function GET() {
     });
   }
 
-  const data = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true }, // DTO minimal
-    orderBy: { createdAt: "asc" },
-  });
+  try {
+    const data = await prisma.user.findMany({
+      select: { id: true, name: true, email: true, role: true }, // DTO minimal
+      orderBy: { createdAt: "asc" },
+    });
 
-  return Response.json({ data });
+    return Response.json({ data });
+  } catch {
+    return problemInternal();
+  }
 }

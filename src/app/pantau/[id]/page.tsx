@@ -1,6 +1,9 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ambilSesi } from "@/lib/dal";
 import { ambilLaporanDetail } from "@/lib/data";
+import { boleh } from "@/lib/otorisasi";
 import { hapusTindakLanjut } from "../tindak-lanjut-actions";
 import { hapusLaporan } from "../actions";
 import FormTindakLanjut from "@/components/FormTindakLanjut";
@@ -27,7 +30,23 @@ function gayaBadgeVerifikasi(status: StatusVerifikasiKebijakan): string {
   }
 }
 
-export default async function DetailLaporan({
+export default function DetailLaporan({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-zinc-400">Memuat detail laporan...</p>
+      }
+    >
+      <KontenDetailLaporan params={params} />
+    </Suspense>
+  );
+}
+
+async function KontenDetailLaporan({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -39,10 +58,18 @@ export default async function DetailLaporan({
     notFound();
   }
 
-  const laporan = await ambilLaporanDetail(id);
+  const [laporan, sesi] = await Promise.all([
+    ambilLaporanDetail(id),
+    ambilSesi(),
+  ]);
   if (!laporan) {
     notFound();
   }
+
+  const adalahAdmin = Boolean(sesi && boleh(sesi, "laporan:kelola-semua"));
+  const bolehKelolaLaporan = Boolean(
+    adalahAdmin || (sesi && laporan.pemilikId === sesi.id)
+  );
 
   const { registri } = muatKonteksKunciServer();
 
@@ -172,14 +199,16 @@ export default async function DetailLaporan({
           </div>
         )}
 
-        <div className="mt-4 pt-3 border-t border-zinc-800/60">
-          <Link
-            href={`/pantau/${laporan.id}/edit`}
-            className="text-xs font-medium text-emerald-400 hover:text-emerald-300 underline"
-          >
-            Ubah Data / Status Laporan
-          </Link>
-        </div>
+        {bolehKelolaLaporan && (
+          <div className="mt-4 pt-3 border-t border-zinc-800/60">
+            <Link
+              href={`/pantau/${laporan.id}/edit`}
+              className="text-xs font-medium text-emerald-400 hover:text-emerald-300 underline"
+            >
+              Ubah Data / Status Laporan
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">
@@ -221,33 +250,40 @@ export default async function DetailLaporan({
                       Sidik Jari Penanda Tangan: {verif.sidikJari}
                     </p>
                   )}
-                  <form
-                    action={hapusTindakLanjut.bind(null, tl.id, laporan.id)}
-                    className="mt-3"
-                  >
-                    <button
-                      type="submit"
-                      className="text-xs text-red-400 hover:text-red-300 underline"
+                  {adalahAdmin && (
+                    <form
+                      action={hapusTindakLanjut.bind(null, tl.id, laporan.id)}
+                      className="mt-3"
                     >
-                      Hapus Catatan Ini
-                    </button>
-                  </form>
+                      <button
+                        type="submit"
+                        className="text-xs text-red-400 hover:text-red-300 underline"
+                      >
+                        Hapus Catatan Ini
+                      </button>
+                    </form>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
 
-        <FormTindakLanjut laporanId={laporan.id} />
+        {adalahAdmin && <FormTindakLanjut laporanId={laporan.id} />}
 
-        <form action={hapusLaporan.bind(null, laporan.id)} className="pt-6 border-t border-zinc-800">
-          <button
-            type="submit"
-            className="rounded-lg bg-red-900/80 px-4 py-2 text-sm font-medium text-red-200 hover:bg-red-800 border border-red-700/50 transition-colors"
+        {bolehKelolaLaporan && (
+          <form
+            action={hapusLaporan.bind(null, laporan.id)}
+            className="pt-6 border-t border-zinc-800"
           >
-            Hapus Laporan Ini Beserta Riwayat
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="rounded-lg bg-red-900/80 px-4 py-2 text-sm font-medium text-red-200 hover:bg-red-800 border border-red-700/50 transition-colors"
+            >
+              Hapus Laporan Ini Beserta Riwayat
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

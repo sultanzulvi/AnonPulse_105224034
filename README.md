@@ -49,11 +49,14 @@ Direktori `src/components/` memuat komponen antarmuka modular yang dirancang ses
 
 ## 4. Teknologi yang Digunakan
 
-- **Kerangka Kerja (Framework):** Next.js 16 (App Router)
+- **Kerangka Kerja (Framework):** Next.js 16 (`16.4.2`, App Router, Cache Components & `partialPrefetching`)
 - **Bahasa Pemrograman:** TypeScript (Strict Mode)
 - **Styling & Desain Antarmuka:** Tailwind CSS v4 (Dark Theme Palette: Zinc & Emerald Glow)
-- **Penyimpanan Tiruan (Mock Data):** TypeScript Data Contract (`src/types/report.ts` & `src/data/mockReports.ts`)
-- **Autentikasi & Otorisasi:** Better Auth (`better-auth@1.7.30`)
+- **Basis Data & ORM:** PostgreSQL 18 + Prisma ORM 7 (`@prisma/client@7.10.1`, `@prisma/adapter-pg`)
+- **Validasi & Kontrak API:** Zod v4 (`4.6.7`), RFC 9457 Problem Details, OpenAPI 3.1.0 (`docs/api/openapi.yaml`)
+- **Autentikasi & Otorisasi:** Better Auth (`better-auth@1.7.30`, RBAC `PENGGUNA` & `ADMIN`, `rateLimit`)
+- **Kriptografi:** `node:crypto` (X25519, Ed25519, HKDF-SHA256, AES-256-GCM, SHA-256, scrypt)
+- **Pengujian Otomatis:** Vitest 5 (`5.1.2`), `node:test`, dan Playwright (`1.66.1`)
 
 ---
 
@@ -167,6 +170,80 @@ git push origin main
 ---
 
 ---
+
+---
+
+## Pengembangan Aplikasi Web — Milestone 3 (`v0.3`)
+
+Pada Milestone 3 (`v0.3`), AnonPulse berkembang dari prototipe CRUD (`v0.2`) menjadi aplikasi web terintegrasi dengan **RESTful API (`/api/v1`) berstandar RFC 9457**, **spesifikasi OpenAPI 3.1.0**, **integrasi layanan eksternal Open-Meteo**, **autentikasi & otorisasi berlapis Better Auth (RBAC + Anti-IDOR)**, serta **132 pengujian otomatis (Vitest, `node:test`, dan Playwright)**.
+
+### 1. Daftar Endpoint RESTful API (`/api/v1`) & Alasan Desain
+
+Seluruh endpoint menggunakan format galat terstruktur **RFC 9457 (`Content-Type: application/problem+json`)** melalui `src/lib/problem.ts` (`type`, `title`, `status`, `detail`, dan `errors` per field untuk `422`), validasi masukan `z.strictObject` (`src/lib/skema.ts`) untuk mencegah *mass assignment*, serta `problemInternal()` agar galat `500` tidak pernah membocorkan *stack trace* atau pesan Prisma.
+
+| Endpoint | Metode | Akses / Peran | Status Sukses & Galat | Peran pada Produk & Keterlacakan Uji |
+| :--- | :---: | :--- | :--- | :--- |
+| `/api/v1/laporan` | `GET` | Publik | `200`, `400`, `500` | Daftar pantau terpaginasi (`halaman`, `batas` maks. 50, `kategori`, `urutan` aman) dan pencarian berparameter `?q=` (`tests/api/laporan.test.ts`). |
+| `/api/v1/laporan` | `POST` | `PENGGUNA`, `ADMIN` | `201` (`Location`), `400`, `401`, `403`, `409`, `422`, `500` | Membuat laporan baru dengan `pemilikId` dari sesi server + enkripsi hibrida X25519 & Bukti Terima Ed25519 (`tests/api/laporan.test.ts`, `e2e/akses.spec.ts`). |
+| `/api/v1/laporan/{id}` | `GET` | Pemilik, `ADMIN` | `200`, `400`, `401`, `404`, `500` | Detail laporan terproteksi kepemilikan; pengguna lain menerima `404` anti-enumeration (`tests/api/laporan-id.test.ts`, `tests/api/akses-laporan.test.ts`, `e2e/akses.spec.ts`). |
+| `/api/v1/laporan/{id}` | `PATCH` | Pemilik, `ADMIN` | `200`, `400`, `401`, `404`, `409`, `422`, `500` | Pembaruan parsial atomik via `updateMany` + `cakupanLaporan(p)` (`tests/api/laporan-id.test.ts`, `tests/api/laporan-idor.test.ts`, `tests/api/akses-laporan.test.ts`). |
+| `/api/v1/laporan/{id}` | `DELETE` | Pemilik, `ADMIN` | `204`, `400`, `401`, `404`, `409`, `500` | Penghapusan dalam cakupan kepemilikan; menolak `409` bila masih memiliki tindak lanjut aktif (`tests/api/laporan-id.test.ts`, `tests/api/akses-laporan.test.ts`). |
+| `/api/v1/laporan/{id}/tindak-lanjut` | `GET` | Publik | `200`, `400`, `404`, `500` | Riwayat catatan penanganan Satgas untuk transparansi pemantauan (`tests/api/tindak-lanjut-verifikasi.test.ts`). |
+| `/api/v1/laporan/{id}/tindak-lanjut` | `POST` | Khusus `ADMIN` | `201` (`Location`), `400`, `401`, `403`, `404`, `409`, `422`, `500` | Pencatatan tindak lanjut resmi oleh Tim Investigasi lengkap dengan tanda tangan digital Ed25519 (`tests/api/tindak-lanjut-verifikasi.test.ts`). |
+| `/api/v1/laporan/{id}/verifikasi` | `GET` | Publik (*zero-login*) | `200` (`no-store`), `400`, `404`, `500` | Audit terbuka atas tanda tangan Ed25519 Bukti Terima & Tindak Lanjut serta sidik jari SHA-256 kunci publik (`tests/api/tindak-lanjut-verifikasi.test.ts`). |
+| `/api/v1/pengguna` | `GET` | Khusus `ADMIN` | `200`, `401`, `403`, `500` | DTO minimal pengguna (`id`, `name`, `email`, `role`) untuk manajemen akun admin (`tests/api/akses-laporan.test.ts`, `e2e/akses.spec.ts`). |
+| `/api/v1/cuaca` | `GET` | Publik | `200` (`no-store`), `400`, `503` | Konsumsi layanan eksternal Open-Meteo dengan validasi koordinat & fallback `503` (`tests/api/cuaca.test.ts`). |
+
+### 2. Dokumentasi OpenAPI (`docs/api/openapi.yaml`)
+
+Spesifikasi lengkap OpenAPI 3.1.0 tersimpan di `docs/api/openapi.yaml` (0 error, 0 warning):
+
+```bash
+# Memvalidasi spesifikasi OpenAPI 3.1.0
+npx @redocly/cli lint docs/api/openapi.yaml
+
+# Membuka pratinjau interaktif dokumentasi API di browser lokal
+npx @redocly/cli preview-docs docs/api/openapi.yaml
+```
+
+### 3. Integrasi Layanan Eksternal (Open-Meteo) & Kondisi Antarmuka
+
+- **Alasan Pemilihan:** [Open-Meteo](https://open-meteo.com/en/docs) gratis, tanpa memerlukan kunci API rahasia (tidak ada risiko kebocoran `NEXT_PUBLIC_`), dan menyediakan konteks kondisi cuaca/lingkungan terkini di sekitar kampus (Universitas Pertamina, `-6.23, 106.78`) langsung pada halaman pantau (`/pantau`) dan formulir pelaporan (`/lapor`).
+- **Ketahanan & Caching (`src/lib/eksternal/cuaca.ts`):** Memakai `import "server-only"`, membaca alamat dari `CUACA_API_URL`, menerapkan batas waktu `AbortSignal.timeout(5000)`, memvalidasi skema respons dengan Zod (`safeParse`), dan menangani 4 jenis kegagalan (timeout, HTTP `5xx`/`429`, format berubah, gangguan jaringan/DNS) dengan mengembalikan `null` tanpa menjatuhkan halaman. Komponen `KartuCuaca` menggunakan fungsi tercache `ambilCuacaKampusTercache()` (`"use cache"`, `cacheLife("minutes")`, `cacheTag("cuaca-kampus")`, bebas `cookies()`/`headers()`) di dalam `<Suspense>` untuk *streaming* paralel, sementara `GET /api/v1/cuaca` mengembalikan `Cache-Control: no-store`.
+- **Kondisi Antarmuka:** Mencakup kondisi **memuat** (`src/app/pantau/loading.tsx` + `<Suspense>`), **kosong** (*empty state* di `src/app/pantau/page.tsx`), **sebagian gagal** (banner amber ramah di `src/components/KartuCuaca.tsx`), **galat** (`src/app/pantau/error.tsx` dengan tombol *Coba lagi*), dan translator RFC 9457 klien (`src/lib/terjemah-problem.ts`).
+
+### 4. Konfigurasi Lingkungan, Basis Data Uji, dan Pengujian Lengkap (`v0.3`)
+
+```bash
+# 1. Salin template konfigurasi (isi nilai lokal Anda; JANGAN commit .env / .env.local / .env.test)
+cp .env.example .env
+cp .env.test.example .env.test
+
+# 2. Terapkan migrasi ke basis data pengembangan & uji, lalu generate Prisma Client
+npx prisma migrate deploy
+npm run db:test
+npx prisma generate
+
+# 3. Jalankan validasi tipe, lint, dan OpenAPI
+npx tsc --noEmit
+npm run lint
+npx @redocly/cli lint docs/api/openapi.yaml
+
+# 4. Jalankan seluruh pengujian otomatis Vitest (16 berkas, 110/110 lulus: unit, API, keamanan, DAL, kripto T3)
+npm run test:run
+
+# 5. Jalankan pengujian Kriptografi T1 & T2 (node:test — 13/13 lulus)
+npm run test:crypto
+
+# 6. Seed basis data uji produk_uji dan jalankan Playwright E2E (9/9 lulus pada build produksi port 3100)
+npx dotenv-cli -e .env.test -- node --conditions=react-server --import tsx prisma/seed-uji.ts
+CI=1 npx playwright test
+
+# Atau jalankan seluruh pipeline terpadu (lint + tsc + reset DB uji + coverage + E2E)
+CI=1 npm run uji:semua
+```
+
+Dokumentasi keamanan lengkap (autentikasi, matriks RBAC, 7 kategori OWASP Top 10:2025, bukti pengujian, dan risiko residual) tersedia di [`docs/keamanan.md`](docs/keamanan.md).
 
 ---
 

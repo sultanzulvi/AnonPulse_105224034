@@ -1,8 +1,11 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "../../../generated/prisma/client";
+import { ambilSesi } from "@/lib/dal";
+import { catatKejadian } from "@/lib/log-keamanan";
+import { boleh } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
 import { skemaTindakLanjut } from "@/lib/skema";
 import { buatTindakLanjutBertandaTangan } from "@/lib/crypto/alur-laporan";
@@ -18,8 +21,24 @@ export async function tambahTindakLanjut(
   _prev: StatusFormTindakLanjut,
   formData: FormData
 ): Promise<StatusFormTindakLanjut> {
-  const hasil = skemaTindakLanjut.safeParse(Object.fromEntries(formData));
+  const p = await ambilSesi(); // 1. wajib sesi valid
+  if (!p) {
+    return { pesan: "Silakan masuk terlebih dahulu." };
+  }
 
+  // 2. hanya ADMIN (Tim Investigasi) yang boleh mencatat tindak lanjut resmi
+  if (!boleh(p, "laporan:kelola-semua")) {
+    catatKejadian("akses_ditolak", {
+      userId: p.id,
+      laporanId,
+      rute: "action:tambahTindakLanjut",
+    });
+    return {
+      pesan: "Akses ditolak. Hanya Tim Investigasi (ADMIN) yang dapat menambah tindak lanjut.",
+    };
+  }
+
+  const hasil = skemaTindakLanjut.safeParse(Object.fromEntries(formData));
   if (!hasil.success) {
     return { galat: z.flattenError(hasil.error).fieldErrors };
   }
@@ -67,16 +86,31 @@ export async function tambahTindakLanjut(
         return { pesan: "Laporan induk tidak ditemukan." };
       }
     }
-    throw e;
+    return { pesan: "Terjadi kesalahan saat menyimpan catatan tindak lanjut." };
   }
 
   revalidatePath(`/pantau/${laporanId}`);
+  updateTag("laporan");
   return { pesan: "Catatan tindak lanjut tersimpan dan ditandatangani (Ed25519)." };
 }
 
 export async function hapusTindakLanjut(id: number, laporanId: number) {
+  const p = await ambilSesi(); // 1. wajib sesi valid
+  if (!p) return;
+
+  // 2. hanya ADMIN yang boleh menghapus catatan tindak lanjut
+  if (!boleh(p, "laporan:kelola-semua")) {
+    catatKejadian("akses_ditolak", {
+      userId: p.id,
+      laporanId,
+      rute: "action:hapusTindakLanjut",
+    });
+    return;
+  }
+
   await prisma.tindakLanjut.deleteMany({
     where: { id, laporanId },
   });
   revalidatePath(`/pantau/${laporanId}`);
+  updateTag("laporan");
 }

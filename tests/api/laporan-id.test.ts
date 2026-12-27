@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/dal", () => ({
-  ambilSesi: vi.fn().mockResolvedValue({ id: "uji-admin", peran: "ADMIN" }),
+  ambilSesi: vi.fn(),
 }));
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
@@ -11,8 +11,10 @@ vi.mock("next/cache", () => ({
 }));
 
 import { revalidateTag } from "next/cache";
+import { ambilSesi } from "@/lib/dal";
 import { DELETE, GET, PATCH } from "@/app/api/v1/laporan/[id]/route";
 import { prisma } from "@/lib/prisma";
+import { ADMIN, pastikanDbUji } from "../data-uji";
 
 const req = (id: string, init?: RequestInit) =>
   new Request(`http://localhost/api/v1/laporan/${id}`, init);
@@ -26,9 +28,10 @@ const patchJson = (body: unknown): RequestInit => ({
 let id = "";
 
 beforeEach(async () => {
-  if (!process.env.DATABASE_URL?.includes("produk_test")) {
-    throw new Error("BAHAYA: DATABASE_URL uji harus mengarah ke produk_test!");
-  }
+  pastikanDbUji();
+  vi.clearAllMocks();
+  vi.mocked(ambilSesi).mockResolvedValue(ADMIN);
+
   await prisma.tindakLanjut.deleteMany();
   await prisma.laporan.deleteMany();
   const laporan = await prisma.laporan.create({
@@ -47,6 +50,13 @@ beforeEach(async () => {
 });
 
 describe("/api/v1/laporan/{id}", () => {
+  it("GET 401 Problem Details tanpa sesi", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(null);
+    const res = await GET(req(id), ctx(id));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("Content-Type")).toContain("application/problem+json");
+  });
+
   it("GET 200 untuk laporan yang ada", async () => {
     const res = await GET(req(id), ctx(id));
     expect(res.status).toBe(200);
@@ -68,7 +78,13 @@ describe("/api/v1/laporan/{id}", () => {
 
   it("PATCH 200 mengubah data parsial dan membatalkan cache", async () => {
     const res = await PATCH(
-      req(id, patchJson({ judul: "CCTV koridor lantai dua (diperbarui)", tersedia: false })),
+      req(
+        id,
+        patchJson({
+          judul: "CCTV koridor lantai dua (diperbarui)",
+          tersedia: false,
+        })
+      ),
       ctx(id)
     );
     expect(res.status).toBe(200);
@@ -77,10 +93,36 @@ describe("/api/v1/laporan/{id}", () => {
     expect(revalidateTag).toHaveBeenCalledWith("laporan", "max");
   });
 
-  it("PATCH 422 Problem Details untuk judul kosong", async () => {
+  it("PATCH 400 Problem Details untuk JSON rusak dan ID tidak valid", async () => {
+    const resRusak = await PATCH(
+      req(id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: "{json-rusak",
+      }),
+      ctx(id)
+    );
+    expect(resRusak.status).toBe(400);
+    expect(resRusak.headers.get("Content-Type")).toContain(
+      "application/problem+json"
+    );
+
+    const resId = await PATCH(
+      req("abc", patchJson({ tersedia: false })),
+      ctx("abc")
+    );
+    expect(resId.status).toBe(400);
+    expect(resId.headers.get("Content-Type")).toContain(
+      "application/problem+json"
+    );
+  });
+
+  it("PATCH 422 Problem Details untuk judul kosong beserta field errors", async () => {
     const res = await PATCH(req(id, patchJson({ judul: "" })), ctx(id));
     expect(res.status).toBe(422);
     expect(res.headers.get("Content-Type")).toContain("application/problem+json");
+    const json = await res.json();
+    expect(json.errors?.judul).toBeDefined();
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 

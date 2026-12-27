@@ -15,12 +15,17 @@ const akun = (p: Pengguna) => ({
   updatedAt: new Date(),
 });
 
-export async function buatDataUji() {
-  if (!process.env.DATABASE_URL?.includes("produk_test")) {
+export function pastikanDbUji() {
+  const url = process.env.DATABASE_URL ?? "";
+  if (!/produk_(uji|test)/.test(url)) {
     throw new Error(
-      "BAHAYA: buatDataUji hanya boleh berjalan pada basis data uji produk_test!",
+      "BAHAYA: DATABASE_URL uji harus mengarah ke produk_uji atau produk_test!"
     );
   }
+}
+
+export async function buatDataUji() {
+  pastikanDbUji();
 
   await prisma.tindakLanjut.deleteMany();
   await prisma.laporan.deleteMany();

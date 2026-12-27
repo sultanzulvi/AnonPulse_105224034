@@ -33,6 +33,15 @@ export function problem(
 }
 
 /**
+ * Helper Problem Details 500 tanpa membocorkan stack trace atau pesan internal Prisma.
+ */
+export function problemInternal(
+  detail = "Terjadi kesalahan internal pada server."
+): Response {
+  return problem(500, "Internal Server Error", { detail });
+}
+
+/**
  * Helper Problem Details 422 untuk kegagalan validasi skema Zod pada body.
  */
 export function problemValidasi(

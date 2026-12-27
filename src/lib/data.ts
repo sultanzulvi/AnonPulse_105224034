@@ -29,6 +29,7 @@ export async function ambilLaporanDetail(id: number) {
     where: { id },
     select: {
       ...kolomLaporan,
+      pemilikId: true,
       tindakLanjut: {
         select: {
           id: true,
