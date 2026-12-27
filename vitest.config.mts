@@ -1,16 +1,49 @@
 import { defineConfig } from "vitest/config";
 import { loadEnv } from "vite";
+import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ mode }) => ({
-  plugins: [tsconfigPaths()], // agar alias @/ dikenali
+  plugins: [tsconfigPaths(), react()],
   test: {
-    environment: "node",
-    include: ["tests/**/*.test.ts"],
-    // Uji kriptografi memakai node:test (dijalankan via npm run test:crypto)
-    exclude: ["tests/crypto*.test.ts"],
-    env: loadEnv(mode, process.cwd(), ""), // mode = "test" -> memuat .env.test
-    fileParallelism: false, // satu basis data uji dipakai bergantian
-    unstubGlobals: true, // fetch asli dikembalikan sebelum setiap uji
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**/*.ts", "src/app/dasbor/actions.ts"],
+      exclude: [
+        "src/lib/prisma.ts",
+        "src/lib/auth.ts",
+        "src/lib/dal.ts",
+        "src/lib/crypto/**",
+        "src/lib/data.ts",
+        "src/lib/sesi.ts",
+        "src/lib/schema/skema-latihan.ts",
+        "src/lib/**/*.test.ts",
+        "src/app/**/*.test.ts",
+      ],
+      reporter: ["text", "html"],
+      thresholds: { lines: 70, branches: 60 },
+    },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: [
+            "src/{lib,app,components}/**/*.test.{ts,tsx}",
+            "tests/eksternal/**/*.test.ts",
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "integrasi",
+          include: ["tests/integrasi/**/*.test.ts"],
+          env: loadEnv(mode, process.cwd(), ""), // mode bawaan: "test" -> memuat .env.test
+          setupFiles: ["./tests/setup-integrasi.ts"],
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 }));

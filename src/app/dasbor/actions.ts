@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "../../../generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
 import { boleh } from "@/lib/otorisasi";
@@ -17,7 +17,7 @@ const skemaBuatLaporanDasbor = z.object({
   judul: z
     .string()
     .trim()
-    .min(5, "Judul minimal 5 karakter")
+    .min(3, "Judul minimal 3 karakter")
     .max(100, "Judul maksimal 100 karakter"),
   kategori: z.enum(daftarKategoriLaporan).default("lainnya"),
   deskripsi: z
@@ -61,6 +61,8 @@ export async function hapusLaporan(
   }
 
   revalidatePath("/dasbor");
+  revalidatePath("/pantau");
+  updateTag("laporan");
   return { pesan: "Laporan dihapus." };
 }
 
@@ -93,5 +95,7 @@ export async function buatLaporan(
   }
 
   revalidatePath("/dasbor");
+  revalidatePath("/pantau");
+  updateTag("laporan");
   return { pesan: "Laporan tersimpan." };
 }
