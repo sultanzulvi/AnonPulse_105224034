@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { kirimLaporanTerenkripsi } from "@/lib/crypto/alur-laporan";
+import { ambilKonteksPenandaTanganAktif } from "@/lib/crypto/runtime-kunci";
 
 export type FormState = {
   sukses?: boolean;
@@ -41,38 +43,50 @@ export async function kirimLaporan(
     return { galat: { tanggalKejadian: ["Format tanggal tidak valid"] } };
   }
 
-  // Token unik acak & judul unik
-  const tokenAcak = "TKN-" + Math.random().toString(36).substring(2, 8).toUpperCase();
-  const judulOtomatis = `Insiden di ${lokasi} (${tanggalRaw}) - ${tokenAcak.substring(4)}`;
+  // Alur zero-login: bungkus kronologi dengan X25519 hibrida + terbitkan bukti terima Ed25519
+  const { registri, kunciPrivatSigAktif } = ambilKonteksPenandaTanganAktif();
+  const hasilKripto = kirimLaporanTerenkripsi({
+    kronologiMentah: kronologi,
+    registri,
+    kunciPrivatSigAktif,
+  });
+
+  const judulOtomatis = `Insiden di ${lokasi} (${tanggalRaw}) - ${hasilKripto.kodeLaporan.slice(5)}`;
 
   try {
-  await prisma.laporan.create({
-    data: {
-      token: tokenAcak,
-      judul: judulOtomatis,
-      kategori: "lainnya",
-      tanggalKejadian: new Date(tanggalRaw),
-      lokasiKejadian: lokasi,
-      deskripsi: kronologi,
-      lampiran: namaLampiran,
-      pernyataanSah: true,
-      tersedia: true,
-    },
-  });
-} catch (e) {
-  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-    return {
-      galat: {
-        lokasiKejadian: [
-          "Laporan dengan lokasi dan tanggal yang sama sudah pernah dilaporkan.",
-        ],
+    await prisma.laporan.create({
+      data: {
+        token: hasilKripto.kodeLaporan,
+        judul: judulOtomatis,
+        kategori: "lainnya",
+        tanggalKejadian: tanggalObj,
+        lokasiKejadian: lokasi,
+        // Kronologi asli hanya disimpan terenkripsi di paketHibrida (tanpa plaintext / tanpa pemilikId)
+        deskripsi: "[Terenkripsi Hibrida X25519+AES-256-GCM]",
+        lampiran: namaLampiran,
+        pernyataanSah: true,
+        tersedia: true,
+        paketHibrida: JSON.stringify(hasilKripto.paketHibrida),
+        keyIdEnkripsi: hasilKripto.paketHibrida.kid,
+        hashLaporan: hasilKripto.hashLaporan,
+        buktiTerima: JSON.stringify(hasilKripto.buktiTerima.payload),
+        tandaTanganBukti: hasilKripto.buktiTerima.tandaTangan,
+        keyIdTandaTangan: hasilKripto.buktiTerima.kidSig,
       },
-    };
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return {
+        galat: {
+          lokasiKejadian: [
+            "Laporan dengan lokasi dan tanggal yang sama sudah pernah dilaporkan.",
+          ],
+        },
+      };
+    }
+    return { pesan: "Terjadi kesalahan internal server saat menyimpan laporan." };
   }
-  console.error("Gagal menyimpan ke database:", e);
-  return { pesan: "Terjadi kesalahan internal server saat menyimpan laporan." };
-}
 
-revalidatePath("/pantau");
-redirect("/pantau");
+  revalidatePath("/pantau");
+  redirect("/pantau");
 }

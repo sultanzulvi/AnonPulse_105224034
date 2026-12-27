@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => ({
           include: [
             "src/{lib,app,components}/**/*.test.{ts,tsx}",
             "tests/eksternal/**/*.test.ts",
+            "tests/crypto-tugas3.test.ts",
           ],
         },
       },

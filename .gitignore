@@ -54,3 +54,5 @@ coverage/
 test-results/
 playwright-report/
 playwright/.auth/
+keys/*.key
+.keys/

@@ -9,6 +9,11 @@ const kolomLaporan = {
   deskripsi: true,
   tersedia: true,
   lampiran: true,
+  keyIdEnkripsi: true,
+  hashLaporan: true,
+  buktiTerima: true,
+  tandaTanganBukti: true,
+  keyIdTandaTangan: true,
   dibuatPada: true,
 } as const;
 
@@ -30,6 +35,9 @@ export async function ambilLaporanDetail(id: number) {
           petugas: true,
           tahap: true,
           catatan: true,
+          tandaTangan: true,
+          keyIdTandaTangan: true,
+          ditandatanganiPada: true,
           dibuatPada: true,
         },
         orderBy: { dibuatPada: "desc" },

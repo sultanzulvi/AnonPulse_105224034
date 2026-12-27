@@ -86,6 +86,12 @@ export const LaporanScalarFieldEnum = {
   lampiran: 'lampiran',
   pernyataanSah: 'pernyataanSah',
   tersedia: 'tersedia',
+  paketHibrida: 'paketHibrida',
+  keyIdEnkripsi: 'keyIdEnkripsi',
+  hashLaporan: 'hashLaporan',
+  buktiTerima: 'buktiTerima',
+  tandaTanganBukti: 'tandaTanganBukti',
+  keyIdTandaTangan: 'keyIdTandaTangan',
   dibuatPada: 'dibuatPada',
   diperbaruiPada: 'diperbaruiPada',
   pemilikId: 'pemilikId'
@@ -100,6 +106,9 @@ export const TindakLanjutScalarFieldEnum = {
   petugas: 'petugas',
   tahap: 'tahap',
   catatan: 'catatan',
+  tandaTangan: 'tandaTangan',
+  keyIdTandaTangan: 'keyIdTandaTangan',
+  ditandatanganiPada: 'ditandatanganiPada',
   dibuatPada: 'dibuatPada'
 } as const
 

@@ -44,6 +44,9 @@ export type TindakLanjutMinAggregateOutputType = {
   petugas: string | null
   tahap: number | null
   catatan: string | null
+  tandaTangan: string | null
+  keyIdTandaTangan: string | null
+  ditandatanganiPada: Date | null
   dibuatPada: Date | null
 }
 
@@ -53,6 +56,9 @@ export type TindakLanjutMaxAggregateOutputType = {
   petugas: string | null
   tahap: number | null
   catatan: string | null
+  tandaTangan: string | null
+  keyIdTandaTangan: string | null
+  ditandatanganiPada: Date | null
   dibuatPada: Date | null
 }
 
@@ -62,6 +68,9 @@ export type TindakLanjutCountAggregateOutputType = {
   petugas: number
   tahap: number
   catatan: number
+  tandaTangan: number
+  keyIdTandaTangan: number
+  ditandatanganiPada: number
   dibuatPada: number
   _all: number
 }
@@ -85,6 +94,9 @@ export type TindakLanjutMinAggregateInputType = {
   petugas?: true
   tahap?: true
   catatan?: true
+  tandaTangan?: true
+  keyIdTandaTangan?: true
+  ditandatanganiPada?: true
   dibuatPada?: true
 }
 
@@ -94,6 +106,9 @@ export type TindakLanjutMaxAggregateInputType = {
   petugas?: true
   tahap?: true
   catatan?: true
+  tandaTangan?: true
+  keyIdTandaTangan?: true
+  ditandatanganiPada?: true
   dibuatPada?: true
 }
 
@@ -103,6 +118,9 @@ export type TindakLanjutCountAggregateInputType = {
   petugas?: true
   tahap?: true
   catatan?: true
+  tandaTangan?: true
+  keyIdTandaTangan?: true
+  ditandatanganiPada?: true
   dibuatPada?: true
   _all?: true
 }
@@ -199,6 +217,9 @@ export type TindakLanjutGroupByOutputType = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan: string | null
+  keyIdTandaTangan: string | null
+  ditandatanganiPada: Date | null
   dibuatPada: Date
   _count: TindakLanjutCountAggregateOutputType | null
   _avg: TindakLanjutAvgAggregateOutputType | null
@@ -231,6 +252,9 @@ export type TindakLanjutWhereInput = {
   petugas?: Prisma.StringFilter<"TindakLanjut"> | string
   tahap?: Prisma.IntFilter<"TindakLanjut"> | number
   catatan?: Prisma.StringFilter<"TindakLanjut"> | string
+  tandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  ditandatanganiPada?: Prisma.DateTimeNullableFilter<"TindakLanjut"> | Date | string | null
   dibuatPada?: Prisma.DateTimeFilter<"TindakLanjut"> | Date | string
   laporan?: Prisma.XOR<Prisma.LaporanScalarRelationFilter, Prisma.LaporanWhereInput>
 }
@@ -241,6 +265,9 @@ export type TindakLanjutOrderByWithRelationInput = {
   petugas?: Prisma.SortOrder
   tahap?: Prisma.SortOrder
   catatan?: Prisma.SortOrder
+  tandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
+  ditandatanganiPada?: Prisma.SortOrderInput | Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   laporan?: Prisma.LaporanOrderByWithRelationInput
 }
@@ -255,6 +282,9 @@ export type TindakLanjutWhereUniqueInput = Prisma.AtLeast<{
   petugas?: Prisma.StringFilter<"TindakLanjut"> | string
   tahap?: Prisma.IntFilter<"TindakLanjut"> | number
   catatan?: Prisma.StringFilter<"TindakLanjut"> | string
+  tandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  ditandatanganiPada?: Prisma.DateTimeNullableFilter<"TindakLanjut"> | Date | string | null
   dibuatPada?: Prisma.DateTimeFilter<"TindakLanjut"> | Date | string
   laporan?: Prisma.XOR<Prisma.LaporanScalarRelationFilter, Prisma.LaporanWhereInput>
 }, "id" | "laporanId_petugas">
@@ -265,6 +295,9 @@ export type TindakLanjutOrderByWithAggregationInput = {
   petugas?: Prisma.SortOrder
   tahap?: Prisma.SortOrder
   catatan?: Prisma.SortOrder
+  tandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
+  ditandatanganiPada?: Prisma.SortOrderInput | Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   _count?: Prisma.TindakLanjutCountOrderByAggregateInput
   _avg?: Prisma.TindakLanjutAvgOrderByAggregateInput
@@ -282,6 +315,9 @@ export type TindakLanjutScalarWhereWithAggregatesInput = {
   petugas?: Prisma.StringWithAggregatesFilter<"TindakLanjut"> | string
   tahap?: Prisma.IntWithAggregatesFilter<"TindakLanjut"> | number
   catatan?: Prisma.StringWithAggregatesFilter<"TindakLanjut"> | string
+  tandaTangan?: Prisma.StringNullableWithAggregatesFilter<"TindakLanjut"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableWithAggregatesFilter<"TindakLanjut"> | string | null
+  ditandatanganiPada?: Prisma.DateTimeNullableWithAggregatesFilter<"TindakLanjut"> | Date | string | null
   dibuatPada?: Prisma.DateTimeWithAggregatesFilter<"TindakLanjut"> | Date | string
 }
 
@@ -289,6 +325,9 @@ export type TindakLanjutCreateInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
   laporan: Prisma.LaporanCreateNestedOneWithoutTindakLanjutInput
 }
@@ -299,6 +338,9 @@ export type TindakLanjutUncheckedCreateInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
 }
 
@@ -306,6 +348,9 @@ export type TindakLanjutUpdateInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   laporan?: Prisma.LaporanUpdateOneRequiredWithoutTindakLanjutNestedInput
 }
@@ -316,6 +361,9 @@ export type TindakLanjutUncheckedUpdateInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -325,6 +373,9 @@ export type TindakLanjutCreateManyInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
 }
 
@@ -332,6 +383,9 @@ export type TindakLanjutUpdateManyMutationInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -341,6 +395,9 @@ export type TindakLanjutUncheckedUpdateManyInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -365,6 +422,9 @@ export type TindakLanjutCountOrderByAggregateInput = {
   petugas?: Prisma.SortOrder
   tahap?: Prisma.SortOrder
   catatan?: Prisma.SortOrder
+  tandaTangan?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
+  ditandatanganiPada?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
 }
 
@@ -380,6 +440,9 @@ export type TindakLanjutMaxOrderByAggregateInput = {
   petugas?: Prisma.SortOrder
   tahap?: Prisma.SortOrder
   catatan?: Prisma.SortOrder
+  tandaTangan?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
+  ditandatanganiPada?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
 }
 
@@ -389,6 +452,9 @@ export type TindakLanjutMinOrderByAggregateInput = {
   petugas?: Prisma.SortOrder
   tahap?: Prisma.SortOrder
   catatan?: Prisma.SortOrder
+  tandaTangan?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
+  ditandatanganiPada?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
 }
 
@@ -440,10 +506,17 @@ export type TindakLanjutUncheckedUpdateManyWithoutLaporanNestedInput = {
   deleteMany?: Prisma.TindakLanjutScalarWhereInput | Prisma.TindakLanjutScalarWhereInput[]
 }
 
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
+}
+
 export type TindakLanjutCreateWithoutLaporanInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
 }
 
@@ -452,6 +525,9 @@ export type TindakLanjutUncheckedCreateWithoutLaporanInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
 }
 
@@ -490,6 +566,9 @@ export type TindakLanjutScalarWhereInput = {
   petugas?: Prisma.StringFilter<"TindakLanjut"> | string
   tahap?: Prisma.IntFilter<"TindakLanjut"> | number
   catatan?: Prisma.StringFilter<"TindakLanjut"> | string
+  tandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"TindakLanjut"> | string | null
+  ditandatanganiPada?: Prisma.DateTimeNullableFilter<"TindakLanjut"> | Date | string | null
   dibuatPada?: Prisma.DateTimeFilter<"TindakLanjut"> | Date | string
 }
 
@@ -498,6 +577,9 @@ export type TindakLanjutCreateManyLaporanInput = {
   petugas: string
   tahap: number
   catatan: string
+  tandaTangan?: string | null
+  keyIdTandaTangan?: string | null
+  ditandatanganiPada?: Date | string | null
   dibuatPada?: Date | string
 }
 
@@ -505,6 +587,9 @@ export type TindakLanjutUpdateWithoutLaporanInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -513,6 +598,9 @@ export type TindakLanjutUncheckedUpdateWithoutLaporanInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -521,6 +609,9 @@ export type TindakLanjutUncheckedUpdateManyWithoutLaporanInput = {
   petugas?: Prisma.StringFieldUpdateOperationsInput | string
   tahap?: Prisma.IntFieldUpdateOperationsInput | number
   catatan?: Prisma.StringFieldUpdateOperationsInput | string
+  tandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ditandatanganiPada?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -532,6 +623,9 @@ export type TindakLanjutSelect<ExtArgs extends runtime.Types.Extensions.Internal
   petugas?: boolean
   tahap?: boolean
   catatan?: boolean
+  tandaTangan?: boolean
+  keyIdTandaTangan?: boolean
+  ditandatanganiPada?: boolean
   dibuatPada?: boolean
   laporan?: boolean | Prisma.LaporanDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tindakLanjut"]>
@@ -542,6 +636,9 @@ export type TindakLanjutSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   petugas?: boolean
   tahap?: boolean
   catatan?: boolean
+  tandaTangan?: boolean
+  keyIdTandaTangan?: boolean
+  ditandatanganiPada?: boolean
   dibuatPada?: boolean
   laporan?: boolean | Prisma.LaporanDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tindakLanjut"]>
@@ -552,6 +649,9 @@ export type TindakLanjutSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   petugas?: boolean
   tahap?: boolean
   catatan?: boolean
+  tandaTangan?: boolean
+  keyIdTandaTangan?: boolean
+  ditandatanganiPada?: boolean
   dibuatPada?: boolean
   laporan?: boolean | Prisma.LaporanDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tindakLanjut"]>
@@ -562,10 +662,13 @@ export type TindakLanjutSelectScalar = {
   petugas?: boolean
   tahap?: boolean
   catatan?: boolean
+  tandaTangan?: boolean
+  keyIdTandaTangan?: boolean
+  ditandatanganiPada?: boolean
   dibuatPada?: boolean
 }
 
-export type TindakLanjutOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "laporanId" | "petugas" | "tahap" | "catatan" | "dibuatPada", ExtArgs["result"]["tindakLanjut"]>
+export type TindakLanjutOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "laporanId" | "petugas" | "tahap" | "catatan" | "tandaTangan" | "keyIdTandaTangan" | "ditandatanganiPada" | "dibuatPada", ExtArgs["result"]["tindakLanjut"]>
 export type TindakLanjutInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   laporan?: boolean | Prisma.LaporanDefaultArgs<ExtArgs>
 }
@@ -587,6 +690,9 @@ export type $TindakLanjutPayload<ExtArgs extends runtime.Types.Extensions.Intern
     petugas: string
     tahap: number
     catatan: string
+    tandaTangan: string | null
+    keyIdTandaTangan: string | null
+    ditandatanganiPada: Date | null
     dibuatPada: Date
   }, ExtArgs["result"]["tindakLanjut"]>
   composites: {}
@@ -1017,6 +1123,9 @@ export interface TindakLanjutFieldRefs {
   readonly petugas: Prisma.FieldRef<"TindakLanjut", 'String'>
   readonly tahap: Prisma.FieldRef<"TindakLanjut", 'Int'>
   readonly catatan: Prisma.FieldRef<"TindakLanjut", 'String'>
+  readonly tandaTangan: Prisma.FieldRef<"TindakLanjut", 'String'>
+  readonly keyIdTandaTangan: Prisma.FieldRef<"TindakLanjut", 'String'>
+  readonly ditandatanganiPada: Prisma.FieldRef<"TindakLanjut", 'DateTime'>
   readonly dibuatPada: Prisma.FieldRef<"TindakLanjut", 'DateTime'>
 }
     

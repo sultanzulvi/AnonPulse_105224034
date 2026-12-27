@@ -16,18 +16,24 @@ enum KategoriLaporan {
 }
 
 model Laporan {
-  id              Int             @id @default(autoincrement())
-  token           String          @unique
-  judul           String          @unique
-  kategori        KategoriLaporan @default(lainnya)
-  tanggalKejadian DateTime
-  lokasiKejadian  String
-  deskripsi       String          @db.Text
-  lampiran        String?
-  pernyataanSah   Boolean         @default(true)
-  tersedia        Boolean         @default(true)
-  dibuatPada      DateTime        @default(now())
-  diperbaruiPada  DateTime        @updatedAt
+  id               Int             @id @default(autoincrement())
+  token            String          @unique
+  judul            String          @unique
+  kategori         KategoriLaporan @default(lainnya)
+  tanggalKejadian  DateTime
+  lokasiKejadian   String
+  deskripsi        String          @db.Text
+  lampiran         String?
+  pernyataanSah    Boolean         @default(true)
+  tersedia         Boolean         @default(true)
+  paketHibrida     String?         @db.Text
+  keyIdEnkripsi    String?
+  hashLaporan      String?
+  buktiTerima      String?         @db.Text
+  tandaTanganBukti String?         @db.Text
+  keyIdTandaTangan String?
+  dibuatPada       DateTime        @default(now())
+  diperbaruiPada   DateTime        @updatedAt
 
   // Baris wajib relasi berlawanan (opposite relation field):
   tindakLanjut TindakLanjut[]
@@ -39,12 +45,15 @@ model Laporan {
 }
 
 model TindakLanjut {
-  id         Int      @id @default(autoincrement())
-  laporanId  Int
-  petugas    String
-  tahap      Int
-  catatan    String   @db.Text
-  dibuatPada DateTime @default(now())
+  id                 Int       @id @default(autoincrement())
+  laporanId          Int
+  petugas            String
+  tahap              Int
+  catatan            String    @db.Text
+  tandaTangan        String?   @db.Text
+  keyIdTandaTangan   String?
+  ditandatanganiPada DateTime?
+  dibuatPada         DateTime  @default(now())
 
   laporan Laporan @relation(fields: [laporanId], references: [id], onDelete: Restrict)
 

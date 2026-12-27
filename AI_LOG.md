@@ -95,3 +95,32 @@ Dokumen ini mencatat transparansi penggunaan kecerdasan buatan (_generative AI_)
   - Memverifikasi kepatuhan parameter SSH (`PasswordAuthentication no`, `PermitRootLogin no`) dan peningkatan skor Lynis dari 58 menjadi 78.
   - Memverifikasi struktur JSON SBOM CycloneDX v1.5 sesuai skema spesifikasi formal.
   - Memastikan seluruh kontrol keamanan merujuk ID risiko yang konsisten dengan Tugas 1.
+
+***
+
+## Tugas 3 Kriptografi (Integrasi Kriptografi Kunci Publik dan Manajemen Kunci — `v0.3`)
+
+- **Alat AI:** Antigravity (Google DeepMind)
+- **Tujuan Penggunaan:**
+  - Melakukan audit awal modul kriptografi T1/T2, skema Prisma, serta alur aplikasi `lapor → simpan → tindak-lanjut → pantau` untuk memetakan titik integrasi yang menjaga *zero-login anonymity* dan kompatibilitas uji eksisting.
+  - Mengimplementasikan primitif kriptografi kunci publik Bagian A berbasis pustaka standar `node:crypto` (Enkripsi Hibrida X25519 + HKDF-SHA256 + AES-256-GCM dan Tanda Tangan Digital Ed25519) secara gagal tertutup (*fail-closed*).
+  - Merancang dan mengimplementasikan fitur Bagian B berupa Manajemen Siklus Hidup Kunci Berversi (`kid`) mengikuti NIST SP 800-57 (`aktif`, `nonaktif`, `dicabut`), audit kompromi berbasis `dicabutSejak` vs jam server, *re-wrap* paket X25519, serta utilitas CLI operator.
+  - Menghubungkan modul Bagian A & B ke satu alur utama AnonPulse (`src/lib/crypto/alur-laporan.ts`, Prisma migration opsional, Server Actions, halaman `/pantau/[id]`, dan endpoint verifikasi publik).
+  - Menyusun rangkaian pengujian otomatis Vitest (11 skenario Bagian A & B termasuk vektor resmi RFC 8032 & RFC 7748 serta pembuktian sebelum vs sesudah kompromi), skrip pengukuran empiris nyata, dan dokumentasi lengkap Rubrik R3 (`docs/rancangan-fitur-t3.md`, `KEPUTUSAN.md`, `README.md`).
+- **Ringkasan Perintah (Prompt):**
+  1. *Step 0 (Audit):* Membaca seluruh berkas `src/lib/crypto/`, `prisma/schema.prisma`, alur `lapor`/`pantau`/`api`, dokumentasi lama, dan menjalankan baseline uji kriptografi T1 & T2.
+  2. *Step 1 (Bagian A):* Membangun `src/lib/crypto/hibrida.ts` (X25519 efemeral + HKDF-SHA256 + AES-256-GCM overhead 60 B) dan `src/lib/crypto/tanda-tangan.ts` (Ed25519, kanonisasi deterministik, sidik jari SHA-256, verifikasi fail-closed).
+  3. *Step 2 (Bagian B):* Membangun `src/lib/crypto/manajemen-kunci.ts` (registri berversi `kid`, invarian 1 kunci aktif per tujuan, rotasi, pencabutan kompromi `dicabutSejak`, verifikasi berbasis jam server, *re-wrap*), memperbarui `.gitignore`, dan membuat CLI `scripts/kelola-kunci.ts`.
+  4. *Step 3 (Integrasi Alur Utama):* Memperluas `src/lib/crypto/alur-laporan.ts`, menambahkan `src/lib/crypto/runtime-kunci.ts`, menambahkan kolom opsional pada `prisma/schema.prisma` + migrasi, serta menghubungkan ke `lapor/actions.ts`, `lib/layanan/laporan.ts`, `pantau/tindak-lanjut-actions.ts`, `pantau/[id]/page.tsx`, `dasbor/page.tsx`, dan `api/v1/laporan/[id]/verifikasi/route.ts`.
+  5. *Step 4 (Uji & Pengukuran):* Menyusun `tests/crypto-tugas3.test.ts` (T3-A1..A7, T3-B1..B4) dan `scripts/ukur-tugas3.ts` untuk mengukur overhead byte dan waktu operasi nyata.
+  6. *Step 5 (Dokumentasi):* Menyusun `docs/rancangan-fitur-t3.md`, memperbarui `KEPUTUSAN.md`, `README.md`, dan `AI_LOG.md` berdasarkan hasil uji dan angka empiris aktual.
+- **Bagian Kode & Dokumen yang Dipakai / Diubah:**
+  - Modul kriptografi baru/diperbarui: `src/lib/crypto/hibrida.ts`, `src/lib/crypto/tanda-tangan.ts`, `src/lib/crypto/manajemen-kunci.ts`, `src/lib/crypto/alur-laporan.ts`, `src/lib/crypto/runtime-kunci.ts`.
+  - Integrasi aplikasi & basis data: `prisma/schema.prisma`, `prisma/migrations/20261227070000_kriptografi_kunci_publik/migration.sql`, `src/app/lapor/actions.ts`, `src/lib/layanan/laporan.ts`, `src/app/pantau/tindak-lanjut-actions.ts`, `src/lib/data.ts`, `src/app/pantau/[id]/page.tsx`, `src/app/dasbor/page.tsx`, `src/app/api/v1/laporan/[id]/verifikasi/route.ts`.
+  - Utilitas & pengujian: `scripts/kelola-kunci.ts`, `scripts/ukur-tugas3.ts`, `tests/crypto-tugas3.test.ts`, `vitest.config.mts`, `.gitignore`, `.env.example`.
+  - Dokumentasi: `docs/rancangan-fitur-t3.md`, `KEPUTUSAN.md`, `README.md`, `AI_LOG.md`.
+- **Cara Memeriksa Kebenaran secara Mandiri:**
+  - Menjalankan seluruh uji Tugas 3 melalui `npx vitest run tests/crypto-tugas3.test.ts` (**11/11 lulus**), termasuk verifikasi bit-per-bit terhadap vektor resmi **RFC 8032 §7.1 TEST 1 (Ed25519)** dan **RFC 7748 §6.1 (X25519)**.
+  - Menjalankan uji regresi baseline T1 & T2 (`npm run test:crypto` → **13/13 lulus**) serta seluruh rangkaian Vitest proyek (`npx vitest run` → **54/54 lulus** setelah penambahan T3) dan kompilasi tipe (`npx tsc --noEmit` → exit `0`).
+  - Menjalankan `npx tsx scripts/ukur-tugas3.ts` untuk memverifikasi angka empiris nyata (overhead X25519 `60 B` vs RSA-3072 OAEP `412 B`, tanda tangan Ed25519 `64 B` vs RSA-3072 PSS `384 B`, serta waktu rata-rata tiap operasi).
+  - Menjalankan `npx tsx scripts/kelola-kunci.ts simulasi` dan `git check-ignore -v keys/contoh.key .keys/enc-2026-01.key .env.local` serta meninjau kode secara manual guna memastikan nol *hardcode* kunci privat dan nol kebocoran plaintext/rahasia ke `src/lib/log-keamanan.ts` atau stdout.

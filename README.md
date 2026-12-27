@@ -238,3 +238,95 @@ Jalankan runtutan perintah berikut di terminal:
    git push origin v0.1 --force
    git log -1 --stat
    ```
+
+---
+
+## Modul Kriptografi Tugas 3 (`v0.3`) — Kunci Publik & Manajemen Kunci
+
+Pada versi `v0.3`, AnonPulse mengintegrasikan **Enkripsi Hibrida pola KEM/HPKE (X25519 + HKDF-SHA256 + AES-256-GCM)**, **Tanda Tangan Digital (Ed25519)**, serta **Manajemen Siklus Hidup Kunci Berversi (`kid`, NIST SP 800-57)** ke alur utama pelaporan tanpa mengorbankan prinsip *zero-login anonymity* bagi pelapor.
+
+### 1. Diagram Alur Data Utama
+
+```mermaid
+flowchart LR
+    P["Pelapor Anonim (Zero-Login)"] -->|"Kronologi mentah (tanpa PII)"| E["kirimLaporanTerenkripsi()\nX25519 Ephemeral + HKDF-SHA256 + AES-256-GCM\nAAD: versi|kid|kodeLaporan"]
+    REG[("Registri Kunci Publik\n(kid, status, sidikJari SHA-256)")] -->|"Kunci publik X25519 aktif"| E
+    E -->|"paketHibrida (overhead 60 B)\n+ Bukti Terima Ed25519"| DB[("PostgreSQL\nLaporan & TindakLanjut")]
+    DB -->|"paketHibrida + kid"| TIM["Tim Investigasi\nbukaLaporanOlehTim()\n(Kunci privat X25519 di luar repo)"]
+    TIM -->|"buatTindakLanjutBertandaTangan()\nEd25519 privat aktif + jam server"| DB
+    DB -->|"Bukti Terima + Tindak Lanjut"| VER["Verifikasi Publik (/pantau & API)\nverifikasiBuktiDanTindakLanjut()"]
+    REG -->|"Kunci publik Ed25519 by kid\n+ kebijakan aktif/nonaktif/dicabut"| VER
+```
+
+### 2. Tabel Peran Setiap Kunci Produk
+
+| Nama Kunci | Jenis | Pembuat | Pemegang | Tujuan | Tempat Penyimpanan | Cryptoperiod |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Kunci Privat Enkripsi Satgas (`enc-YYYY-NN`)** | Asimetris X25519 (32 B raw) | Operator Satgas (`scripts/kelola-kunci.ts`) | Server / Tim Investigasi | Membuka paket laporan hibrida (`bukaHibrida`) dan *re-wrap* saat rotasi | Di luar repositori: `.keys/<kid>.key` (izin `0600`) atau `ANONPULSE_X25519_PRIV_HEX` di `.env.local` | 365 hari (rotasi rutin ke `nonaktif`) |
+| **Kunci Publik Enkripsi Satgas (`enc-YYYY-NN`)** | Asimetris X25519 (32 B raw) | Operator Satgas | Registri Publik / Alur Pelaporan | Membungkus laporan anonim agar hanya Satgas yang dapat mendekripsi | Registri kunci publik (`.keys/registri-publik.json`) & ditampilkan sidik jarinya di `/api/v1/laporan/[id]/verifikasi` | 365 hari (disimpan di registri sebagai arsip saat `nonaktif`) |
+| **Kunci X25519 Sementara (*Ephemeral*)** | Asimetris X25519 (32 B raw) | Alur `bungkusHibrida()` per laporan | Hanya di memori saat enkripsi (privat langsung dibuang; `epk` 32 B ikut paket) | Membentuk rahasia bersama ECDH unik untuk setiap laporan | Privat tidak pernah disimpan; `epk` 32 B tertanam di awal `paketHibrida.payloadHex` | Sekali pakai (1 laporan) |
+| **Kunci Sesi AES-256-GCM Per Laporan** | Simetris AES-256 (32 B, HKDF-SHA256) | `bungkusHibrida()` & `bukaHibrida()` | Hanya di memori saat enkripsi/dekripsi (dihapus `.fill(0)` di `finally`) | Enkripsi terautentikasi (AEAD) kronologi laporan dengan AAD `versi\|kid\|kodeLaporan` | Tidak pernah disimpan ke disk/DB; diturunkan ulang saat dekripsi | Sekali pakai (1 laporan) |
+| **Kunci Privat Tanda Tangan Satgas (`sig-YYYY-NN`)** | Asimetris Ed25519 (32 B seed) | Operator Satgas (`scripts/kelola-kunci.ts`) | Server / Tim Investigasi | Menandatangani Bukti Terima laporan dan catatan Tindak Lanjut kanonis | Di luar repositori: `.keys/<kid>.key` (izin `0600`) atau `ANONPULSE_ED25519_PRIV_HEX` di `.env.local` | 365 hari (rotasi rutin ke `nonaktif`; `dicabut` bila bocor) |
+| **Kunci Publik Tanda Tangan Satgas (`sig-YYYY-NN`)** | Asimetris Ed25519 (32 B raw) | Operator Satgas | Publik / Pelapor / Auditor | Memverifikasi keaslian Bukti Terima & catatan Tindak Lanjut di `/pantau/[id]` dan API | Registri kunci publik (`.keys/registri-publik.json`) lengkap dengan sidik jari SHA-256 | 365 hari (tetap disimpan untuk verifikasi arsip `SAH_ARSIP` / `SAH_SEBELUM_KOMPROMI`) |
+| **Kunci Induk Simetris T2 (`APP_MASTER_KEY` → `kunciAduan`)** | Simetris 256-bit + HKDF-SHA256 | Operator sistem (`bangkitkanKunciInduk()`) | Server (modul `v0.2`) | Menurunkan kunci simetris domain `"anonpulse v0.2 aduan"` untuk enkripsi AEAD T2 | Variabel lingkungan `APP_MASTER_KEY` di `.env` / `.env.local` (di luar repositori) | Rotasi berkala / digantikan X25519 hibrida pada alur `v0.3` |
+
+### 3. Cara Memastikan Keaslian Kunci Publik (Verifikasi Sidik Jari SHA-256)
+
+1. Operator membangkitkan kunci lokal dan mencetak ringkasan publik (tanpa pernah mencetak kunci privat):
+   ```bash
+   npx tsx scripts/kelola-kunci.ts init
+   npx tsx scripts/kelola-kunci.ts daftar
+   ```
+2. Salin nilai **sidik jari SHA-256** (format 16 grup 4 karakter hex, contoh `DB13:F7D3:...`) untuk `kid` aktif dan publikasikan di kanal resmi kampus (mis. portal Satgas PPKP / papan pengumuman resmi).
+3. Pelapor anonim atau auditor membuka `/pantau/[id]` atau memanggil `GET /api/v1/laporan/{id}/verifikasi`, lalu mencocokkan kolom `sidikJari` yang ditampilkan dengan sidik jari resmi kampus untuk memastikan kunci publik tidak disubstitusi.
+
+### 4. Penunjuk Berkas Utama Tugas 3 (Bagian A & Bagian B)
+
+- **Bagian A (Kunci Publik & Integrasi Alur Utama):**
+  - Enkripsi Hibrida X25519+HKDF+AES-256-GCM: `src/lib/crypto/hibrida.ts`
+  - Tanda Tangan Digital Ed25519 & Sidik Jari SHA-256: `src/lib/crypto/tanda-tangan.ts`
+  - Integrasi Alur Utama: `src/lib/crypto/alur-laporan.ts`, `src/lib/crypto/runtime-kunci.ts`, `src/app/lapor/actions.ts`, `src/lib/layanan/laporan.ts`, `src/app/pantau/tindak-lanjut-actions.ts`, `src/app/pantau/[id]/page.tsx`, `src/app/api/v1/laporan/[id]/verifikasi/route.ts`
+- **Bagian B (Fitur Manajemen Kunci, Rancangan & Keputusan):**
+  - Manajemen Siklus Hidup Kunci NIST SP 800-57: `src/lib/crypto/manajemen-kunci.ts`
+  - Utilitas CLI Operator: `scripts/kelola-kunci.ts`
+  - Skrip Pengukuran Empiris: `scripts/ukur-tugas3.ts`
+  - Rancangan Fitur (B1): `docs/rancangan-fitur-t3.md`
+  - Keputusan & Perbandingan 3 Alternatif (B2): `KEPUTUSAN.md`
+  - Pengujian Otomatis (A3 & B4): `tests/crypto-tugas3.test.ts`
+
+### 5. Tabel Skenario Uji Tugas 3 (A3 & B4)
+
+| ID | Kelompok | Kategori | Skenario Pengujian | Hasil yang Diharapkan | Status |
+| :---: | :---: | :---: | :--- | :--- | :---: |
+| **T3-A1** | Bagian A | Positif | Alur penuh: bungkus hibrida X25519 + bukti terima Ed25519 + buka oleh Tim + tindak lanjut & verifikasi publik | Plaintext pulih identik, overhead tepat 60 B, status verifikasi `SAH` | **LULUS** |
+| **T3-A2** | Bagian A | Negatif | Manipulasi 1 byte ciphertext atau 1 byte authTag AES-GCM | Ditolak secara gagal tertutup (`Dekripsi hibrida gagal`) | **LULUS** |
+| **T3-A3** | Bagian A | Negatif | Dekripsi memakai kunci privat X25519 pihak lain | Ditolak secara gagal tertutup | **LULUS** |
+| **T3-A4** | Bagian A | Negatif | Pemindahan paket ke `kodeLaporan` / AAD berbeda | Ditolak secara gagal tertutup | **LULUS** |
+| **T3-A5** | Bagian A | Negatif | Modifikasi 1 karakter tindak lanjut atau verifikasi memakai kunci publik lain / input cacat | Status `TIDAK_SAH` / `false` tanpa *crash* | **LULUS** |
+| **T3-A6** | Bagian A | Batas | Paket hibrida dengan `epk` 32 byte bernilai semua nol | Ditolak secara gagal tertutup (`epk tidak sah`) | **LULUS** |
+| **T3-A7** | Bagian A | Standar | Vektor uji resmi **RFC 8032 TEST 1 (Ed25519)** & **RFC 7748 §6.1 (X25519)** | Signature & shared secret cocok 100% bit-per-bit | **LULUS** |
+| **T3-B1** | Bagian B | Positif | Rotasi rutin `kid-1 → kid-2`: Laporan 2 pakai `kid-2` aktif, Laporan 1 tetap bisa dibuka & terverifikasi `SAH_ARSIP` | Invarian 1 kunci aktif terjaga; arsip lama tetap utuh | **LULUS** |
+| **T3-B2** | Bagian B | Negatif | Verifikasi `kid` fiktif (`TIDAK_SAH`) & tolak penerbitan data baru memakai kunci `nonaktif`/kedaluwarsa | Ditolak secara gagal tertutup | **LULUS** |
+| **T3-B3** | Bagian B | Kompromi | **Sebelum vs Sesudah fitur** saat kunci bocor pada `T_bocor`: asli sebelum `T_bocor` vs palsu sesudah `T_bocor` | Sebelum fitur: palsu lolos (`true`); Sesudah fitur: asli `SAH_SEBELUM_KOMPROMI`, palsu `MENCURIGAKAN_KOMPROMI`, kunci ditolak untuk operasi baru | **LULUS** |
+| **T3-B4** | Bagian B | Pemulihan | *Re-wrap* paket X25519 lama ke kunci X25519 aktif baru (`rotasiBungkusLaporan`) | Kunci baru membuka plaintext identik; kunci lama gagal tertutup | **LULUS** |
+
+**Perintah Menjalankan Ulang Pengujian & Pengukuran Empiris:**
+
+```bash
+# Menjalankan seluruh uji Tugas 3 (Vitest — 11/11 lulus)
+npx vitest run tests/crypto-tugas3.test.ts
+
+# Menjalankan seluruh uji kriptografi Tugas 1, 2, dan 3 sekaligus (24/24 lulus)
+# Catatan: tests/crypto.test.ts & tests/crypto-tugas2.test.ts memakai node:test (npm run test:crypto), sedangkan Tugas 3 memakai Vitest
+npm run test:crypto && npx vitest run tests/crypto-tugas3.test.ts
+
+# Menjalankan pengukuran empiris ukuran byte, overhead, dan latensi (ms)
+npx tsx scripts/ukur-tugas3.ts
+```
+
+### 6. Keterbatasan Eksplisit (`v0.3`)
+
+- **Tidak Ada *Forward Secrecy* untuk Ciphertext Lama yang Sudah Disadap:** Kunci privat X25519 penerima bersifat statis sepanjang *cryptoperiod* (365 hari). Jika kunci privat penerima bocor dan penyerang sudah merekam ciphertext lama sebelumnya, ciphertext tersebut dapat didekripsi.
+- **Perlindungan *Replay* di Lapisan Aplikasi:** Mekanisme kriptografi saja tidak mencegah pengiriman ulang paket identik; deduplikasi ditegakkan di lapisan aplikasi/database (`token @unique`, `judul @unique`, dan `@@unique([laporanId, petugas])`).
+- **Keaslian Kunci Publik Awal Belum Memakai CA X.509 Penuh:** Distribusi keaslian kunci publik awal mengandalkan publikasi sidik jari SHA-256 melalui saluran resmi kampus (*out-of-band*).
+- **Ketergantungan Jam Server:** Evaluasi batas waktu kompromi (`dicabutSejak`) bergantung pada keakuratan jam server penerimaan (`waktuDiterimaServer`).

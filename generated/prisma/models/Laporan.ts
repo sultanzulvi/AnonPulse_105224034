@@ -45,6 +45,12 @@ export type LaporanMinAggregateOutputType = {
   lampiran: string | null
   pernyataanSah: boolean | null
   tersedia: boolean | null
+  paketHibrida: string | null
+  keyIdEnkripsi: string | null
+  hashLaporan: string | null
+  buktiTerima: string | null
+  tandaTanganBukti: string | null
+  keyIdTandaTangan: string | null
   dibuatPada: Date | null
   diperbaruiPada: Date | null
   pemilikId: string | null
@@ -61,6 +67,12 @@ export type LaporanMaxAggregateOutputType = {
   lampiran: string | null
   pernyataanSah: boolean | null
   tersedia: boolean | null
+  paketHibrida: string | null
+  keyIdEnkripsi: string | null
+  hashLaporan: string | null
+  buktiTerima: string | null
+  tandaTanganBukti: string | null
+  keyIdTandaTangan: string | null
   dibuatPada: Date | null
   diperbaruiPada: Date | null
   pemilikId: string | null
@@ -77,6 +89,12 @@ export type LaporanCountAggregateOutputType = {
   lampiran: number
   pernyataanSah: number
   tersedia: number
+  paketHibrida: number
+  keyIdEnkripsi: number
+  hashLaporan: number
+  buktiTerima: number
+  tandaTanganBukti: number
+  keyIdTandaTangan: number
   dibuatPada: number
   diperbaruiPada: number
   pemilikId: number
@@ -103,6 +121,12 @@ export type LaporanMinAggregateInputType = {
   lampiran?: true
   pernyataanSah?: true
   tersedia?: true
+  paketHibrida?: true
+  keyIdEnkripsi?: true
+  hashLaporan?: true
+  buktiTerima?: true
+  tandaTanganBukti?: true
+  keyIdTandaTangan?: true
   dibuatPada?: true
   diperbaruiPada?: true
   pemilikId?: true
@@ -119,6 +143,12 @@ export type LaporanMaxAggregateInputType = {
   lampiran?: true
   pernyataanSah?: true
   tersedia?: true
+  paketHibrida?: true
+  keyIdEnkripsi?: true
+  hashLaporan?: true
+  buktiTerima?: true
+  tandaTanganBukti?: true
+  keyIdTandaTangan?: true
   dibuatPada?: true
   diperbaruiPada?: true
   pemilikId?: true
@@ -135,6 +165,12 @@ export type LaporanCountAggregateInputType = {
   lampiran?: true
   pernyataanSah?: true
   tersedia?: true
+  paketHibrida?: true
+  keyIdEnkripsi?: true
+  hashLaporan?: true
+  buktiTerima?: true
+  tandaTanganBukti?: true
+  keyIdTandaTangan?: true
   dibuatPada?: true
   diperbaruiPada?: true
   pemilikId?: true
@@ -238,6 +274,12 @@ export type LaporanGroupByOutputType = {
   lampiran: string | null
   pernyataanSah: boolean
   tersedia: boolean
+  paketHibrida: string | null
+  keyIdEnkripsi: string | null
+  hashLaporan: string | null
+  buktiTerima: string | null
+  tandaTanganBukti: string | null
+  keyIdTandaTangan: string | null
   dibuatPada: Date
   diperbaruiPada: Date
   pemilikId: string | null
@@ -277,6 +319,12 @@ export type LaporanWhereInput = {
   lampiran?: Prisma.StringNullableFilter<"Laporan"> | string | null
   pernyataanSah?: Prisma.BoolFilter<"Laporan"> | boolean
   tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
+  paketHibrida?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdEnkripsi?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  hashLaporan?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  buktiTerima?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  tandaTanganBukti?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"Laporan"> | string | null
   dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
@@ -295,6 +343,12 @@ export type LaporanOrderByWithRelationInput = {
   lampiran?: Prisma.SortOrderInput | Prisma.SortOrder
   pernyataanSah?: Prisma.SortOrder
   tersedia?: Prisma.SortOrder
+  paketHibrida?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdEnkripsi?: Prisma.SortOrderInput | Prisma.SortOrder
+  hashLaporan?: Prisma.SortOrderInput | Prisma.SortOrder
+  buktiTerima?: Prisma.SortOrderInput | Prisma.SortOrder
+  tandaTanganBukti?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
   pemilikId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -316,6 +370,12 @@ export type LaporanWhereUniqueInput = Prisma.AtLeast<{
   lampiran?: Prisma.StringNullableFilter<"Laporan"> | string | null
   pernyataanSah?: Prisma.BoolFilter<"Laporan"> | boolean
   tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
+  paketHibrida?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdEnkripsi?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  hashLaporan?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  buktiTerima?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  tandaTanganBukti?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"Laporan"> | string | null
   dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
@@ -334,6 +394,12 @@ export type LaporanOrderByWithAggregationInput = {
   lampiran?: Prisma.SortOrderInput | Prisma.SortOrder
   pernyataanSah?: Prisma.SortOrder
   tersedia?: Prisma.SortOrder
+  paketHibrida?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdEnkripsi?: Prisma.SortOrderInput | Prisma.SortOrder
+  hashLaporan?: Prisma.SortOrderInput | Prisma.SortOrder
+  buktiTerima?: Prisma.SortOrderInput | Prisma.SortOrder
+  tandaTanganBukti?: Prisma.SortOrderInput | Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrderInput | Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
   pemilikId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -358,6 +424,12 @@ export type LaporanScalarWhereWithAggregatesInput = {
   lampiran?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
   pernyataanSah?: Prisma.BoolWithAggregatesFilter<"Laporan"> | boolean
   tersedia?: Prisma.BoolWithAggregatesFilter<"Laporan"> | boolean
+  paketHibrida?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
+  keyIdEnkripsi?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
+  hashLaporan?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
+  buktiTerima?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
+  tandaTanganBukti?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
   dibuatPada?: Prisma.DateTimeWithAggregatesFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeWithAggregatesFilter<"Laporan"> | Date | string
   pemilikId?: Prisma.StringNullableWithAggregatesFilter<"Laporan"> | string | null
@@ -373,6 +445,12 @@ export type LaporanCreateInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   tindakLanjut?: Prisma.TindakLanjutCreateNestedManyWithoutLaporanInput
@@ -390,6 +468,12 @@ export type LaporanUncheckedCreateInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   pemilikId?: string | null
@@ -406,6 +490,12 @@ export type LaporanUpdateInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tindakLanjut?: Prisma.TindakLanjutUpdateManyWithoutLaporanNestedInput
@@ -423,6 +513,12 @@ export type LaporanUncheckedUpdateInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -440,6 +536,12 @@ export type LaporanCreateManyInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   pemilikId?: string | null
@@ -455,6 +557,12 @@ export type LaporanUpdateManyMutationInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -470,6 +578,12 @@ export type LaporanUncheckedUpdateManyInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -486,6 +600,12 @@ export type LaporanCountOrderByAggregateInput = {
   lampiran?: Prisma.SortOrder
   pernyataanSah?: Prisma.SortOrder
   tersedia?: Prisma.SortOrder
+  paketHibrida?: Prisma.SortOrder
+  keyIdEnkripsi?: Prisma.SortOrder
+  hashLaporan?: Prisma.SortOrder
+  buktiTerima?: Prisma.SortOrder
+  tandaTanganBukti?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
   pemilikId?: Prisma.SortOrder
@@ -506,6 +626,12 @@ export type LaporanMaxOrderByAggregateInput = {
   lampiran?: Prisma.SortOrder
   pernyataanSah?: Prisma.SortOrder
   tersedia?: Prisma.SortOrder
+  paketHibrida?: Prisma.SortOrder
+  keyIdEnkripsi?: Prisma.SortOrder
+  hashLaporan?: Prisma.SortOrder
+  buktiTerima?: Prisma.SortOrder
+  tandaTanganBukti?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
   pemilikId?: Prisma.SortOrder
@@ -522,6 +648,12 @@ export type LaporanMinOrderByAggregateInput = {
   lampiran?: Prisma.SortOrder
   pernyataanSah?: Prisma.SortOrder
   tersedia?: Prisma.SortOrder
+  paketHibrida?: Prisma.SortOrder
+  keyIdEnkripsi?: Prisma.SortOrder
+  hashLaporan?: Prisma.SortOrder
+  buktiTerima?: Prisma.SortOrder
+  tandaTanganBukti?: Prisma.SortOrder
+  keyIdTandaTangan?: Prisma.SortOrder
   dibuatPada?: Prisma.SortOrder
   diperbaruiPada?: Prisma.SortOrder
   pemilikId?: Prisma.SortOrder
@@ -640,6 +772,12 @@ export type LaporanCreateWithoutTindakLanjutInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   pemilik?: Prisma.UserCreateNestedOneWithoutLaporanInput
@@ -656,6 +794,12 @@ export type LaporanUncheckedCreateWithoutTindakLanjutInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   pemilikId?: string | null
@@ -687,6 +831,12 @@ export type LaporanUpdateWithoutTindakLanjutInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pemilik?: Prisma.UserUpdateOneWithoutLaporanNestedInput
@@ -703,6 +853,12 @@ export type LaporanUncheckedUpdateWithoutTindakLanjutInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pemilikId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -718,6 +874,12 @@ export type LaporanCreateWithoutPemilikInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   tindakLanjut?: Prisma.TindakLanjutCreateNestedManyWithoutLaporanInput
@@ -734,6 +896,12 @@ export type LaporanUncheckedCreateWithoutPemilikInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
   tindakLanjut?: Prisma.TindakLanjutUncheckedCreateNestedManyWithoutLaporanInput
@@ -779,6 +947,12 @@ export type LaporanScalarWhereInput = {
   lampiran?: Prisma.StringNullableFilter<"Laporan"> | string | null
   pernyataanSah?: Prisma.BoolFilter<"Laporan"> | boolean
   tersedia?: Prisma.BoolFilter<"Laporan"> | boolean
+  paketHibrida?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdEnkripsi?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  hashLaporan?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  buktiTerima?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  tandaTanganBukti?: Prisma.StringNullableFilter<"Laporan"> | string | null
+  keyIdTandaTangan?: Prisma.StringNullableFilter<"Laporan"> | string | null
   dibuatPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   diperbaruiPada?: Prisma.DateTimeFilter<"Laporan"> | Date | string
   pemilikId?: Prisma.StringNullableFilter<"Laporan"> | string | null
@@ -795,6 +969,12 @@ export type LaporanCreateManyPemilikInput = {
   lampiran?: string | null
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: string | null
+  keyIdEnkripsi?: string | null
+  hashLaporan?: string | null
+  buktiTerima?: string | null
+  tandaTanganBukti?: string | null
+  keyIdTandaTangan?: string | null
   dibuatPada?: Date | string
   diperbaruiPada?: Date | string
 }
@@ -809,6 +989,12 @@ export type LaporanUpdateWithoutPemilikInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tindakLanjut?: Prisma.TindakLanjutUpdateManyWithoutLaporanNestedInput
@@ -825,6 +1011,12 @@ export type LaporanUncheckedUpdateWithoutPemilikInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tindakLanjut?: Prisma.TindakLanjutUncheckedUpdateManyWithoutLaporanNestedInput
@@ -841,6 +1033,12 @@ export type LaporanUncheckedUpdateManyWithoutPemilikInput = {
   lampiran?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pernyataanSah?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tersedia?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paketHibrida?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdEnkripsi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hashLaporan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  buktiTerima?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tandaTanganBukti?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyIdTandaTangan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dibuatPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   diperbaruiPada?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -887,6 +1085,12 @@ export type LaporanSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   lampiran?: boolean
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: boolean
+  keyIdEnkripsi?: boolean
+  hashLaporan?: boolean
+  buktiTerima?: boolean
+  tandaTanganBukti?: boolean
+  keyIdTandaTangan?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
   pemilikId?: boolean
@@ -906,6 +1110,12 @@ export type LaporanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   lampiran?: boolean
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: boolean
+  keyIdEnkripsi?: boolean
+  hashLaporan?: boolean
+  buktiTerima?: boolean
+  tandaTanganBukti?: boolean
+  keyIdTandaTangan?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
   pemilikId?: boolean
@@ -923,6 +1133,12 @@ export type LaporanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   lampiran?: boolean
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: boolean
+  keyIdEnkripsi?: boolean
+  hashLaporan?: boolean
+  buktiTerima?: boolean
+  tandaTanganBukti?: boolean
+  keyIdTandaTangan?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
   pemilikId?: boolean
@@ -940,12 +1156,18 @@ export type LaporanSelectScalar = {
   lampiran?: boolean
   pernyataanSah?: boolean
   tersedia?: boolean
+  paketHibrida?: boolean
+  keyIdEnkripsi?: boolean
+  hashLaporan?: boolean
+  buktiTerima?: boolean
+  tandaTanganBukti?: boolean
+  keyIdTandaTangan?: boolean
   dibuatPada?: boolean
   diperbaruiPada?: boolean
   pemilikId?: boolean
 }
 
-export type LaporanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "token" | "judul" | "kategori" | "tanggalKejadian" | "lokasiKejadian" | "deskripsi" | "lampiran" | "pernyataanSah" | "tersedia" | "dibuatPada" | "diperbaruiPada" | "pemilikId", ExtArgs["result"]["laporan"]>
+export type LaporanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "token" | "judul" | "kategori" | "tanggalKejadian" | "lokasiKejadian" | "deskripsi" | "lampiran" | "pernyataanSah" | "tersedia" | "paketHibrida" | "keyIdEnkripsi" | "hashLaporan" | "buktiTerima" | "tandaTanganBukti" | "keyIdTandaTangan" | "dibuatPada" | "diperbaruiPada" | "pemilikId", ExtArgs["result"]["laporan"]>
 export type LaporanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tindakLanjut?: boolean | Prisma.Laporan$tindakLanjutArgs<ExtArgs>
   pemilik?: boolean | Prisma.Laporan$pemilikArgs<ExtArgs>
@@ -975,6 +1197,12 @@ export type $LaporanPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     lampiran: string | null
     pernyataanSah: boolean
     tersedia: boolean
+    paketHibrida: string | null
+    keyIdEnkripsi: string | null
+    hashLaporan: string | null
+    buktiTerima: string | null
+    tandaTanganBukti: string | null
+    keyIdTandaTangan: string | null
     dibuatPada: Date
     diperbaruiPada: Date
     pemilikId: string | null
@@ -1413,6 +1641,12 @@ export interface LaporanFieldRefs {
   readonly lampiran: Prisma.FieldRef<"Laporan", 'String'>
   readonly pernyataanSah: Prisma.FieldRef<"Laporan", 'Boolean'>
   readonly tersedia: Prisma.FieldRef<"Laporan", 'Boolean'>
+  readonly paketHibrida: Prisma.FieldRef<"Laporan", 'String'>
+  readonly keyIdEnkripsi: Prisma.FieldRef<"Laporan", 'String'>
+  readonly hashLaporan: Prisma.FieldRef<"Laporan", 'String'>
+  readonly buktiTerima: Prisma.FieldRef<"Laporan", 'String'>
+  readonly tandaTanganBukti: Prisma.FieldRef<"Laporan", 'String'>
+  readonly keyIdTandaTangan: Prisma.FieldRef<"Laporan", 'String'>
   readonly dibuatPada: Prisma.FieldRef<"Laporan", 'DateTime'>
   readonly diperbaruiPada: Prisma.FieldRef<"Laporan", 'DateTime'>
   readonly pemilikId: Prisma.FieldRef<"Laporan", 'String'>

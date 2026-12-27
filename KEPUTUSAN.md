@@ -87,3 +87,72 @@ Saat sesi evaluasi/demonstrasi individu ($\pm 3$ menit):
 2. **Menunjukkan Sambungan T1 $\rightarrow$ T2:** Buka berkas [`src/lib/crypto/alur-laporan.ts`](file:///src/lib/crypto/alur-laporan.ts) yang mengimpor `generateTrackingToken` (T1) sebagai AAD bagi `enkripsiAEAD` (T2) serta HKDF `turunkanKunci` (T2).
 3. **Menjalankan Uji Otomatis:** Jalankan perintah `npm run test:crypto` di terminal untuk memperlihatkan keberhasilan seluruh pengujian kondisi sah dan kondisi tidak sah.
 
+---
+
+# Keputusan Arsitektur Kriptografi — Tugas 3 Bagian B (Pengelolaan Kunci & Autentikasi Kunci Publik, `v0.3`)
+
+Bagian ini mendokumentasikan perbandingan alternatif desain, alasan pemilihan, konsekuensi (*trade-off*), pemicu peninjauan ulang, serta bukti pengukuran dan pengujian empiris untuk memenuhi **Rubrik R3 — B2 (Keputusan Desain dan Alternatif)**.
+
+---
+
+## 6. Perbandingan Alternatif Pengelolaan Kunci & Autentikasi Kunci Publik
+
+### A. Matriks Perbandingan Tiga Alternatif
+
+| Kriteria Penilaian | Alternatif 1: Kunci Statis Tunggal tanpa `kid` & Pencabutan | Alternatif 2 (**DIPILIH**): Registri Kunci Publik Berversi (`kid`) + Status NIST SP 800-57 + Sidik Jari SHA-256 + `dicabutSejak` (Jam Server) | Alternatif 3: PKI X.509 Penuh (Root/Intermediate CA Internal + CRL/OCSP) |
+| :--- | :--- | :--- | :--- |
+| **Keamanan Pascakompromi** | **Sangat Rendah:** Bila kunci bocor, seluruh arsip terdampak dan tidak ada cara membedakan tanda tangan sah lama vs palsu pasca-bocor. | **Tinggi:** Status `dicabut` + `dicabutSejak` berbasis jam server langsung menandai tanda tangan pada/setelah kebocoran sebagai `MENCURIGAKAN_KOMPROMI`, dan X25519 lama dapat di-*rewrap* ke kunci baru. | **Sangat Tinggi:** Mendukung pencabutan berjenjang lewat CRL/OCSP serta rantai kepercayaan terstandar RFC 5280. |
+| **Dukungan Arsip Lama** | **Buruk:** Mengganti kunci memutus verifikasi/dekripsi seluruh laporan terdahulu atau memaksa *trial-decrypt* semua kunci. | **Baik:** Pencarian eksplisit berdasarkan `kid`; kunci rotasi rutin berstatus `nonaktif` tetap menghasilkan `SAH_ARSIP` untuk dokumen lama dan ditolak untuk data baru. | **Baik:** Didukung melalui validasi rantai sertifikat historis dan *timestamping authority* (TSA), namun rumit dikonfigurasi. |
+| **Kompleksitas Operasional Kampus** | **Sangat Rendah:** Cukup 1 pasangan kunci di `.env`. | **Rendah–Sedang:** Dikelola lewat 1 berkas registri publik JSON + CLI `scripts/kelola-kunci.ts` + berkas `.keys/<kid>.key` (`0600`) di luar repo tanpa infrastruktur daemon tambahan. | **Tinggi:** Memerlukan pengoperasian Root CA *offline*, Intermediate CA, penjadwalan publikasi CRL, serta layanan OCSP responder ber-SLA tinggi. |
+| **Overhead Ukuran & Latensi** | **Minimal:** Tanpa metadata `kid`. | **Sangat Rendah:** Tambahan hanya string `kid` (~11 B), overhead X25519 tepat **60 B**, tanda tangan Ed25519 **64 B**, verifikasi kebijakan lokal `< 0.4 ms` tanpa panggilan jaringan. | **Sedang–Tinggi:** Sertifikat X.509 (~1–2 KB per rantai) + latensi jaringan tambahan untuk kueri OCSP/unduh CRL. |
+| **Anonimitas Pelapor (*Zero-Login*)** | **Terjaga:** Pelapor tidak perlu akun. | **Terjaga Penuh:** Pelapor tidak memiliki sertifikat/kunci permanen; cukup memakai kunci publik aktif Satgas (terverifikasi sidik jari SHA-256) dan kunci X25519 efemeral per laporan. | **Terjaga (jika hanya server/Satgas bersertifikat):** Namun rawan membengkakkan arsitektur bila dipaksakan ke *client certificate* yang justru merusak anonimitas pelapor. |
+
+### B. Keputusan Pilihan Primitif Asimetris (X25519 + Ed25519 vs RSA-3072 OAEP/PSS)
+
+Selain pemilihan arsitektur manajemen kunci (Alternatif 2), AnonPulse memilih **X25519 (RFC 7748)** untuk pertukaran kunci hibrida dan **Ed25519 (RFC 8032 / FIPS 186-5)** untuk tanda tangan digital dibandingkan alternatif klasik **RSA-3072 (OAEP + PSS)** berdasarkan bukti pengukuran empiris pada runtime `Node.js v26.7.0`.
+
+---
+
+## 7. Alasan Pemilihan, Konsekuensi, dan Pemicu Peninjauan Ulang
+
+### A. Alasan Pemilihan (Alternatif 2 + X25519/Ed25519)
+1. **Sesuai Skala Satgas Kampus:** AnonPulse melayani satu institusi kampus (Satgas PPKP) dengan pelapor anonim. Registri kunci publik berversi (`kid`) sudah memenuhi seluruh siklus hidup NIST SP 800-57 (pembangkitan, penyimpanan terpisah di luar repo, rotasi rutin, pencabutan kompromi, dan *re-wrap* pemulihan) tanpa beban operasional menjalankan CA/OCSP internal.
+2. **Keputusan Keamanan Terukur saat Kompromi:** Dengan membandingkan `waktuDiterimaServer` terhadap `dicabutSejak`, sistem tidak perlu menghancurkan kepercayaan terhadap catatan tindak lanjut sah yang sudah ada sebelum kebocoran (`SAH_SEBELUM_KOMPROMI`), sambil tetap menggagalkan pemalsuan pascakompromi (`MENCURIGAKAN_KOMPROMI`).
+3. **Efisiensi Ukuran & Performa Terbukti:** Kurva 25519 (X25519 + Ed25519) memangkas overhead paket hibrida hingga **85,44%** dibanding RSA-3072 OAEP, memperkecil tanda tangan 6× lipat, serta mempercepat dekripsi (~8,2×) dan penandatanganan (~44,6×).
+
+### B. Konsekuensi (*Trade-off*)
+1. **Distribusi Sidik Jari *Out-of-Band*:** Karena tidak memakai rantai sertifikat X.509 yang ditandatangani CA, pengguna/auditor harus mencocokkan **sidik jari SHA-256 kunci publik** melalui kanal resmi kampus untuk mencegah substitusi kunci awal.
+2. **Ketergantungan Jam Server:** Akurasi pembedaan jendela kompromi bergantung pada jam server penerimaan (`waktuDiterimaServer`); clock skew atau kompromi OS server dapat memengaruhi keputusan status.
+3. **Pengelolaan Berkas Kunci Privat di Host:** Penyimpanan `.keys/<kid>.key` (`0600`) atau `.env.local` mengharuskan akses fisik/OS host server dijaga ketat dan dicadangkan secara terenkripsi di luar repositori.
+
+### C. Pemicu Peninjauan Ulang (*Revisit Triggers*)
+Keputusan memilih Alternatif 2 wajib ditinjau ulang dan ditingkatkan (misalnya ke **Alternatif 3 PKI X.509** dan/atau **KMS/HSM**) apabila salah satu pemicu berikut terjadi:
+1. **Ekspansi Multi-Institusi / Federasi Kampus:** AnonPulse digunakan lintas banyak universitas atau lembaga penegak hukum sehingga verifikasi sidik jari manual tidak lagi skalabel dan membutuhkan rantai CA terfederasi (X.509).
+2. **Kewajiban Regulasi / Audit Kepatuhan:** Kebijakan universitas atau regulasi eksternal mewajibkan penggunaan HSM tervalidasi FIPS 140-3, KMS terkelola (*envelope encryption* jarak jauh), atau sertifikat X.509 dari CA tersertifikasi.
+3. **Frekuensi Rotasi & Jumlah Operator Meningkat:** Jumlah unit investigator independen dengan pasangan kunci terpisah melebihi ~10 entitas sehingga manajemen registri manual berbasis JSON/CLI mulai rawan kesalahan operasional.
+
+---
+
+## 8. Bukti Uji dan Pengukuran Empiris Nyata (Tugas 3)
+
+### A. Pengukuran Ukuran & Latensi (`npx tsx scripts/ukur-tugas3.ts` — Node.js `v26.7.0`)
+
+| Metrik Pengukuran | Pilihan `v0.3` (X25519 + Ed25519) | Pembanding (RSA-3072 OAEP / PSS) | Keterangan Empiris |
+| :--- | :---: | :---: | :--- |
+| **Overhead paket hibrida** *(plaintext 162 B)* | **60 byte** (`32B epk + 12B nonce + 16B tag`) | **412 byte** (`384B key wrap + 12B nonce + 16B tag`) | **Hemat 85,44%** per laporan |
+| **Ukuran kunci publik** | **32 byte** (raw) | **422 byte** (SPKI DER) | ~13,2× lebih ringkas |
+| **Ukuran tanda tangan** | **64 byte** | **384 byte** | 6× lebih ringkas |
+| **Rata-rata Bungkus Hibrida** | `0.6818 ms` *(200 iterasi)* | `0.2533 ms` *(30 iterasi)* | Sub-milidetik per laporan |
+| **Rata-rata Buka Hibrida** | `0.5161 ms` *(200 iterasi)* | `4.2183 ms` *(30 iterasi)* | **~8,2× lebih cepat** di sisi Tim Investigasi |
+| **Rata-rata Tandatangani** | `0.0879 ms` *(200 iterasi)* | `3.9165 ms` *(30 iterasi)* | **~44,6× lebih cepat** di sisi Tim Investigasi |
+| **Rata-rata Verifikasi** | `0.3789 ms` *(200 iterasi)* | `0.1233 ms` *(30 iterasi)* | Sub-milidetik pada `/pantau` |
+| **Rata-rata Rotasi / *Re-wrap* X25519** | `1.2734 ms` *(200 iterasi)* | — | Mampu me-*rewrap* ~785 laporan/detik |
+
+### B. Bukti Uji Otomatis & Manfaat Sebelum vs Sesudah Kompromi (`tests/crypto-tugas3.test.ts`)
+- **Seluruh 11 skenario Tugas 3 lulus (`11/11`, `72ms`)** melalui `npx vitest run tests/crypto-tugas3.test.ts`, ditambah **13/13 skenario Tugas 1 & 2 lulus** via `npm run test:crypto` (total **24/24 uji kriptografi lulus**).
+- **Kesesuaian Standar Resmi (`T3-A7`):** Lulus 100% terhadap vektor uji resmi **RFC 8032 §7.1 TEST 1 (Ed25519)** dan **RFC 7748 §6.1 (X25519)**.
+- **Bukti Manfaat Fitur Sebelum vs Sesudah Kompromi (`T3-B3`):**
+  - *Sebelum fitur* (verifikasi Ed25519 murni tanpa registri berstatus): tanda tangan palsu yang dibuat penyerang setelah `T_bocor = 2026-12-20T00:00:00Z` tetap mengembalikan `true`.
+  - *Sesudah fitur* (`cabutKunciKompromi` dengan `dicabutSejak = T_bocor`): catatan asli pada `2026-12-19T10:00:00Z` tetap valid (`SAH_SEBELUM_KOMPROMI`), catatan palsu pada `2026-12-21T08:00:00Z` langsung ditolak (`MENCURIGAKAN_KOMPROMI`), dan kunci bocor ditolak untuk penandatanganan baru.
+
+

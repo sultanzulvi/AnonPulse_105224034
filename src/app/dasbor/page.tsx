@@ -57,9 +57,15 @@ async function DaftarMilik() {
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
             >
               <div>
-                <p className="font-semibold text-zinc-100">{item.judul}</p>
+                <Link
+                  href={`/pantau/${item.id}`}
+                  className="font-semibold text-zinc-100 hover:text-emerald-400"
+                >
+                  {item.judul}
+                </Link>
                 <p className="mt-1 text-xs text-zinc-400">
                   {item.token} · {item.kategori}
+                  {item.keyIdEnkripsi ? ` · Enc: ${item.keyIdEnkripsi}` : ""}
                 </p>
               </div>
               <FormHapusLaporan id={item.id} />

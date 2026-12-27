@@ -1,9 +1,10 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { cakupanLaporan, type Pengguna } from "@/lib/otorisasi";
 import type { MasukanLaporan } from "@/lib/skema";
+import { kirimLaporanTerenkripsi } from "@/lib/crypto/alur-laporan";
+import { ambilKonteksPenandaTanganAktif } from "@/lib/crypto/runtime-kunci";
 
 // Data bersama: sama untuk semua pengunjung pada daftar pantau publik (Modul 9)
 export async function daftarLaporanPublik() {
@@ -39,6 +40,8 @@ export function daftarLaporanMilik(p: Pengguna) {
       judul: true,
       kategori: true,
       tersedia: true,
+      keyIdEnkripsi: true,
+      keyIdTandaTangan: true,
       dibuatPada: true,
     },
     orderBy: { id: "desc" },
@@ -75,11 +78,17 @@ export function buatLaporanMilik(
     lampiran?: string | null;
   },
 ) {
-  const tokenAcak = "TKN-" + randomBytes(4).toString("hex").toUpperCase();
-  // pemilikId selalu dari sesi, tidak pernah dari formulir
+  const { registri, kunciPrivatSigAktif } = ambilKonteksPenandaTanganAktif();
+  const hasilKripto = kirimLaporanTerenkripsi({
+    kronologiMentah: data.deskripsi,
+    registri,
+    kunciPrivatSigAktif,
+  });
+
+  // pemilikId selalu dari sesi, tidak pernah dari formulir; paket terenkripsi bebas PII
   return prisma.laporan.create({
     data: {
-      token: tokenAcak,
+      token: hasilKripto.kodeLaporan,
       judul: data.judul,
       kategori: data.kategori,
       deskripsi: data.deskripsi,
@@ -88,6 +97,12 @@ export function buatLaporanMilik(
       tanggalKejadian: data.tanggalKejadian ?? new Date(),
       lampiran: data.lampiran ?? null,
       pernyataanSah: true,
+      paketHibrida: JSON.stringify(hasilKripto.paketHibrida),
+      keyIdEnkripsi: hasilKripto.paketHibrida.kid,
+      hashLaporan: hasilKripto.hashLaporan,
+      buktiTerima: JSON.stringify(hasilKripto.buktiTerima.payload),
+      tandaTanganBukti: hasilKripto.buktiTerima.tandaTangan,
+      keyIdTandaTangan: hasilKripto.buktiTerima.kidSig,
       pemilikId: p.id,
     },
   });
